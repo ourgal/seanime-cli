@@ -112,6 +112,8 @@ Exit codes: `0` success, `1` error, `2` ambiguous match (use `--pick`), `3` skip
 
 ```bash
 make test        # run pytest
+make lint        # run ruff
+make typecheck   # run ty
 make cov         # run pytest with coverage (fails under 90%)
 ```
 

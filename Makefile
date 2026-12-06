@@ -8,7 +8,7 @@
 ARGS          ?=
 .DEFAULT_GOAL := run
 
-.PHONY: run test cov
+.PHONY: run test cov lint typecheck
 run:
 	uv run seanime-cli $(ARGS)
 
@@ -17,3 +17,9 @@ test:
 
 cov:
 	uv run pytest --cov --cov-report=term-missing --cov-fail-under=90
+
+lint:
+	uv run ruff check .
+
+typecheck:
+	uv run ty check
