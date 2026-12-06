@@ -134,7 +134,7 @@ class StubSeanime(seanime.Seanime):
         self.calls: list = []
         self.responses = responses
 
-    def _post(self, path, payload, *, retries=1, timeout=90.0):
+    def _post(self, path, payload, *, retries=1, timeout=90.0, headers=None):
         self.calls.append((path, payload))
         response = self.responses.get(path)
         if isinstance(response, Exception):
@@ -330,3 +330,41 @@ def test_download_still_raises_other_errors() -> None:
         500, '{"error":"something else broke"}', "http://x")})
     with pytest.raises(seanime.SeanimeError, match="download request failed"):
         client.download([{"name": "a"}], "dest", {"id": 1}, [7])
+
+
+def test_sync_settings_merges_and_patches(monkeypatch) -> None:
+    calls: list = []
+
+    def fake(method, url, payload=None, **kwargs):
+        calls.append((method, url, payload, kwargs.get("headers")))
+        if method == "GET":
+            return {"data": {"library": {"autoScan": True, "torrentProvider": "animetosho-new"}}}
+        return {}
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    seanime.Seanime().sync_settings({"library": {"autoScan": False}})
+    method, url, payload, headers = calls[-1]
+    assert method == "PATCH"
+    assert url.endswith("/settings")
+    # The server only accepts same-origin settings saves.
+    assert headers == {"Origin": "http://localhost:43211"}
+    assert payload["library"] == {"autoScan": False, "torrentProvider": "animetosho-new"}
+
+
+def test_sync_settings_unonboarded_server(monkeypatch) -> None:
+    def fake(method, url, payload=None, **kwargs):
+        if method == "GET":
+            raise HttpError(500, "windows", "http://x")
+        return {}
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    with pytest.raises(seanime.SeanimeError, match="could not sync settings"):
+        seanime.Seanime().sync_settings({"library": {}})
+
+
+def test_sync_settings_empty_is_noop(monkeypatch) -> None:
+    def fake(*args, **kwargs):
+        raise AssertionError("should not call the server")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    seanime.Seanime().sync_settings({})

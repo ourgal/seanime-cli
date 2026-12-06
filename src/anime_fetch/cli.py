@@ -152,7 +152,7 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
                              "play the selection through Seanime's own media player")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
-    parser.add_argument("--lib", default=cfg.get("lib", DEFAULT_LIB), help=f"library root (default {DEFAULT_LIB})")
+    parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")
     parser.add_argument("--base", default=cfg.get("base", DEFAULT_BASE), help=f"Seanime base URL (default {DEFAULT_BASE})")
     parser.add_argument("--pick", type=int, metavar="N", help="pick the Nth AniList search result")
     parser.add_argument("--episodes", type=int, metavar="N",
@@ -175,10 +175,18 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser(cfg).parse_args(argv)
 
     providers: list[str] = []
-    for raw in args.provider or [cfg.get("provider", DEFAULT_PROVIDER)]:
+    for raw in args.provider or [DEFAULT_PROVIDER]:
         providers += [p.strip() for p in raw.split(",") if p.strip()]
     providers = list(dict.fromkeys(providers))
     clients = [Seanime(args.base, provider) for provider in providers]
+
+    settings = cfg.get("settings")
+    if isinstance(settings, dict) and settings:
+        try:
+            clients[0].sync_settings(settings)
+        except SeanimeError as exc:
+            # Bad user config must not block the CLI; flags still work.
+            print(f"warning: {exc}", file=sys.stderr)
 
     if args.scan:
         try:

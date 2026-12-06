@@ -33,17 +33,20 @@ def request_json(
     retries: int = 0,
     backoff: float = 1.5,
     retry_status: tuple[int, ...] = (429, 500, 502, 503, 504),
+    headers: dict[str, str] | None = None,
 ) -> Any:
     """Perform a JSON request, retrying transient failures."""
     data = None
-    headers = {"Accept": "application/json", "User-Agent": "seanime-cli/0.1"}
+    req_headers = {"Accept": "application/json", "User-Agent": "seanime-cli/0.1"}
+    if headers is not None:
+        req_headers.update(headers)
     if payload is not None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        headers["Content-Type"] = "application/json"
+        req_headers["Content-Type"] = "application/json"
 
     last: HttpError | None = None
     for attempt in range(retries + 1):
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read()

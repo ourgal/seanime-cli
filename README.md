@@ -31,15 +31,27 @@ uv run seanime-cli
 ## Configuration
 
 Per-machine defaults live in `~/.config/seanime-cli/config.toml` (Linux/macOS) or
-`~/AppData/Local/seanime-cli/config.toml` (Windows); a TOML file you create yourself:
+`~/AppData/Local/seanime-cli/config.toml` (Windows); create the file yourself:
 
 ```toml
 base = "http://localhost:8080"   # your Seanime server
-lib = "/data/media/Seanime"       # library root
-provider = "jackett"              # default torrent provider
 ```
 
-CLI flags (`--base`, `--lib`, `--provider`) override the file. A missing or broken config is ignored with a warning.
+CLI flags (`--base`, `--lib`, `--provider`) still work per invocation. Everything
+else follows Seanime's settings page: a `[settings]` table is merged onto the
+server's current settings before the run, so keys can live in one place instead
+of the UI:
+
+```toml
+[settings.library]
+libraryPath = "/data/media/Seanime"
+autoScan = true
+
+[settings.torrent]
+# any key from Seanime's settings page
+```
+
+A sync failure (server down, not onboarded) is a warning; the CLI keeps running.
 
 ## Usage
 

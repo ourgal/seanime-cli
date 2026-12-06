@@ -26,6 +26,16 @@ def _torrent_already_queued(exc: HttpError) -> bool:
     return "409" in message and "conflict" in message.lower()
 
 
+def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
+    """Merge src over dst in place; nested dicts recurse, scalars replace."""
+    for key, value in src.items():
+        if isinstance(value, dict) and isinstance(dst.get(key), dict):
+            _deep_merge(dst[key], value)
+        else:
+            dst[key] = value
+    return dst
+
+
 class SeanimeError(RuntimeError):
     pass
 
@@ -35,12 +45,18 @@ class Seanime:
         self.base = base.rstrip("/") + "/api/v1"
         self.provider = provider
 
+    @property
+    def _origin(self) -> str:
+        return self.base.removesuffix("/api/v1")
+
     # ------------------------------------------------------------------ helpers
     def _url(self, path: str) -> str:
         return f"{self.base}{path}"
 
-    def _post(self, path: str, payload: Any, *, retries: int = 1, timeout: float = 90.0) -> Any:
-        return request_json("POST", self._url(path), payload, retries=retries, timeout=timeout)
+    def _post(self, path: str, payload: Any, *, retries: int = 1, timeout: float = 90.0,
+              headers: dict[str, str] | None = None) -> Any:
+        return request_json("POST", self._url(path), payload, retries=retries, timeout=timeout,
+                            headers=headers)
 
     # ------------------------------------------------------------------- AniList
     def search_anime(self, query: str, per_page: int = 10) -> list[dict[str, Any]]:
@@ -94,6 +110,23 @@ class Seanime:
             self._post("/library/scan", {})
         except HttpError as exc:
             raise SeanimeError(f"library scan failed: {exc}") from None
+
+    def sync_settings(self, overrides: dict[str, Any]) -> None:
+        """Apply the `[settings]` config section onto the server.
+
+        Merged over the server's current settings so untouched categories
+        survive the full-body PATCH. The server only accepts same-origin
+        requests for the settings save, hence the Origin header.
+        """
+        if not overrides:
+            return
+        try:
+            current = request_json("GET", self._url("/settings"), headers={"Origin": self._origin})
+            merged = _deep_merge(dict(current.get("data") or {}), overrides)
+            request_json("PATCH", self._url("/settings"), merged,
+                         headers={"Origin": self._origin})
+        except HttpError as exc:
+            raise SeanimeError(f"could not sync settings: {exc}") from None
 
     def play(self, filepath: str) -> None:
         """Ask Seanime to play a local file with its configured media player.

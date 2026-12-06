@@ -29,11 +29,52 @@ def test_windows_config_path(tmp_path, monkeypatch) -> None:
 
 
 def test_parser_defaults_come_from_config() -> None:
-    args = cli.build_parser({"base": "http://cfg:8080", "lib": "/srv/lib"}).parse_args([])
+    args = cli.build_parser({"base": "http://cfg:8080"}).parse_args([])
     assert args.base == "http://cfg:8080"
-    assert args.lib == "/srv/lib"
+
+
+def test_lib_and_provider_not_read_from_config() -> None:
+    args = cli.build_parser({"lib": "/srv/lib", "provider": "nyaa"}).parse_args([])
+    assert args.lib == cli.DEFAULT_LIB
+    assert args.provider is None
 
 
 def test_flags_override_config() -> None:
     args = cli.build_parser({"base": "http://cfg:8080"}).parse_args(["--base", "http://other"])
     assert args.base == "http://other"
+
+
+def test_main_syncs_settings_categories(tmp_path, monkeypatch) -> None:
+    synced: list[dict] = []
+
+    class FakeClient:
+        def __init__(self, base, provider):
+            pass
+
+        def sync_settings(self, overrides):
+            synced.append(overrides)
+
+        def scan_library(self):
+            pass
+
+    monkeypatch.setattr(cli, "load_config", lambda: {"settings": {"library": {"autoScan": False}}})
+    monkeypatch.setattr(cli, "Seanime", FakeClient)
+    assert cli.main(["--scan"]) == cli.EXIT_OK
+    assert synced == [{"library": {"autoScan": False}}]
+
+
+def test_main_ignores_broken_settings_sync(monkeypatch, capsys) -> None:
+    class FakeClient:
+        def __init__(self, base, provider):
+            pass
+
+        def sync_settings(self, overrides):
+            raise cli.SeanimeError("could not sync settings: HTTP 500")
+
+        def scan_library(self):
+            pass
+
+    monkeypatch.setattr(cli, "load_config", lambda: {"settings": {"library": {}}})
+    monkeypatch.setattr(cli, "Seanime", FakeClient)
+    assert cli.main(["--scan"]) == cli.EXIT_OK
+    assert "warning" in capsys.readouterr().err
