@@ -64,6 +64,21 @@ def test_gather_torrents_episode_filter(tmp_path) -> None:
     assert items[0].episode == 2
 
 
+def test_gather_torrents_skips_watched(tmp_path) -> None:
+    client = MagicMock()
+    client.search_torrents.return_value = [
+        {"name": "[Judas] Show - 01 (HEVC 1080p)", "infoHash": "aaa"},
+        {"name": "[Judas] Show - 02 (HEVC 1080p)", "infoHash": "bbb"},
+        {"name": "[Judas] Show - 03 (HEVC 1080p)", "infoHash": "ccc"},
+    ]
+    media = {"title": {"romaji": "Show"}, "id": 1}
+
+    items = stream.gather_torrents(client, media, "Show", watched=2)
+
+    assert len(items) == 1
+    assert items[0].episode == 3
+
+
 def test_gather_torrents_search_error(tmp_path) -> None:
     client = MagicMock()
     client.search_torrents.side_effect = HttpError(500, "boom", "http://x")
@@ -141,6 +156,34 @@ def test_run_resolves_and_streams(monkeypatch, tmp_path) -> None:
     code = stream.run(args, client)
     assert code == cli.EXIT_OK
     client.stream.assert_called_once()
+
+
+def test_run_filters_watched_episodes(monkeypatch, tmp_path, capsys) -> None:
+    client = MagicMock()
+    client.search_anime.return_value = [{
+        "id": 7, "title": {"romaji": "Show"}, "format": "TV",
+    }]
+    client.anilist_collection.return_value = {
+        "lists": [{"entries": [{"mediaId": 7, "listData": {"progress": 2}}]}]
+    }
+    client.search_torrents.return_value = [
+        {"name": "[Judas] Show - 01 (HEVC 1080p)", "infoHash": "aaa"},
+        {"name": "[Judas] Show - 02 (HEVC 1080p)", "infoHash": "bbb"},
+        {"name": "[Judas] Show - 03 (HEVC 1080p)", "infoHash": "ccc"},
+    ]
+    client.stream.return_value = {"streamUrl": "http://localhost:12345/stream"}
+
+    args = argparse.Namespace(stream=True, query=["Show"], lib=str(tmp_path),
+                              pick=None, episodes=None)
+    monkeypatch.setattr(stream.shutil, "which", lambda name: None)
+    monkeypatch.setattr(stream.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(stream, "input", lambda prompt: "1", raising=False)
+    monkeypatch.setattr(stream, "open_stream", lambda url: None)
+
+    code = stream.run(args, client)
+    assert code == cli.EXIT_OK
+    streamed_name = client.stream.call_args[0][0]["name"]
+    assert "03" in streamed_name
 
 
 def test_run_no_torrents_returns_skip(monkeypatch, tmp_path) -> None:

@@ -16,6 +16,7 @@ import webbrowser
 from dataclasses import dataclass
 from typing import Any
 
+from .batch import entry_progress
 from .config import EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .media import base_title, titles_of
 from .net import HttpError
@@ -38,8 +39,9 @@ def gather_torrents(
     query: str,
     *,
     episode: int | None = None,
+    watched: int = 0,
 ) -> list[TorrentItem]:
-    """Search torrents and keep acceptable HEVC/AV1 releases."""
+    """Search torrents and keep acceptable HEVC/AV1 releases, skipping watched episodes."""
     titles = titles_of(media)[:3]
     found: dict[str, dict[str, Any]] = {}
     try:
@@ -60,6 +62,8 @@ def gather_torrents(
         name = torrent.get("name") or ""
         number = episode_of(name)
         if episode is not None and number != episode:
+            continue
+        if number is not None and number <= watched:
             continue
         title = titles[0] if titles else query
         label = f"{title} - E{number:02d}" if number else f"{title} - {name[:50]}"
@@ -130,7 +134,18 @@ def run(args: argparse.Namespace, client: Seanime) -> int:
     romaji = (media.get("title") or {}).get("romaji") or (media.get("title") or {}).get("english") or query
     print(f"AniList  : {romaji}")
 
-    items = gather_torrents(client, media, query, episode=args.episodes)
+    watched = 0
+    try:
+        anilist = client.anilist_collection()
+        entry = Seanime.find_entry(anilist, media["id"])
+        if entry is not None:
+            watched = entry_progress(entry)
+    except (SeanimeError, HttpError, TypeError):
+        pass
+    if watched:
+        print(f"Progress : {watched} episode(s) already watched")
+
+    items = gather_torrents(client, media, query, episode=args.episodes, watched=watched)
     if not items:
         print("Stream   : no acceptable HEVC/AV1 release found")
         return EXIT_SKIP
