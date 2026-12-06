@@ -19,9 +19,9 @@ from pathlib import PurePath
 
 VIDEO_EXTS = {".mkv", ".mp4", ".webm", ".avi", ".m4v", ".ts"}
 
-_HEVC = re.compile(r"(?i)(?<![a-z0-9])(?:hevc|x265|h\.?265)(?![a-z0-9])")
-_AV1 = re.compile(r"(?i)(?<![a-z0-9])av1(?![a-z0-9])")
-_H264 = re.compile(r"(?i)(?<![a-z0-9])(?:h\.?264|x264|avc)(?![a-z0-9])")
+_CODEC = re.compile(
+    r"(?i)(?<![a-z0-9])(hevc|x265|h\.?265|av1|h\.?264|x264|avc)(?![a-z0-9])"
+)
 _RES_BAD = re.compile(r"(?i)(?<![0-9])(?:480p|576p|720p|2160p|4k)(?![0-9])")
 
 _EP_PATTERNS = (
@@ -49,11 +49,15 @@ _TIER1_GROUPS = {"dkb", "ember", "asw", "erai-raws", "erai", "varyg", "toonshub"
 
 
 def codec_of(name: str, *, any_codec: bool = False) -> str | None:
-    if _HEVC.search(name):
+    match = _CODEC.search(name)
+    if not match:
+        return None
+    token = match.group(1).lower().replace(".", "")
+    if token in ("hevc", "x265", "h265"):
         return "hevc"
-    if _AV1.search(name):
+    if token == "av1":
         return "av1"
-    if any_codec and _H264.search(name):
+    if any_codec and token in ("h264", "x264", "avc"):
         return "h264"
     return None
 
@@ -65,7 +69,7 @@ def acceptable_release(name: str, *, any_codec: bool = False) -> bool:
 
 def episode_of(text: str) -> int | None:
     """Best-effort episode number from a file path or torrent name."""
-    name = PurePath(text.replace("\\", "/")).name
+    name = text.replace("\\", "/").rsplit("/", 1)[-1]
     stem = name.rsplit(".", 1)[0]
     for pattern in _EP_PATTERNS:
         match = pattern.search(stem)

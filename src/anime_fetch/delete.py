@@ -73,12 +73,13 @@ def find_watched(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[dict
     if not root.is_dir():
         return items
     for dirpath, _dirs, files in os.walk(root):
+        resolved_dir = Path(dirpath).resolve()
         for name in files:
-            if Path(name).suffix.lower() not in VIDEO_EXTS:
+            if os.path.splitext(name)[1].lower() not in VIDEO_EXTS:
                 continue
-            path = (Path(dirpath) / name).resolve()
+            path = resolved_dir / name
             info: dict[str, Any] = {}
-            for parent in (path.parent, *path.parent.parents):
+            for parent in (resolved_dir, *resolved_dir.parents):
                 if parent in by_folder:
                     info = by_folder[parent]
                     break
@@ -86,9 +87,12 @@ def find_watched(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[dict
             number = episode_of(name)
             if number is None or number > progress:
                 continue
-            title = info.get("title") or path.parent.name
+            title = info.get("title") or resolved_dir.name
             label = f"{title} - E{number:02d}" if number else f"{title} - {name}"
-            size = path.stat().st_size if path.exists() else 0
+            try:
+                size = os.stat(path).st_size
+            except OSError:
+                size = 0
             items.append({
                 "label": label,
                 "path": path,
