@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from anime_fetch import pick
 from anime_fetch.delete import find_watched
+from anime_fetch.watch import discover
 
 GROUPS = ["[Judas]", "[DKB]", "[EMBER]", "[ASW]", "[VARYG]", "[ERAI]", "[ToonsHub]"]
 CODECS = ["x265", "HEVC", "AV1", "x264", "H.264"]
@@ -51,11 +52,11 @@ def make_library(root: Path, titles: list[str], episodes: int) -> None:
 
 
 def profile_file_discovery(root: Path, by_folder: dict, iterations: int) -> int:
-    """Count how many video files the discovery pass finds."""
+    """Count how many video files the discovery passes find."""
     total = 0
     for _ in range(iterations):
-        items = find_watched(root, by_folder)
-        total += len(items)
+        total += len(find_watched(root, by_folder))
+        total += len(discover(root, by_folder))
     return total
 
 

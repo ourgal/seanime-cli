@@ -67,19 +67,20 @@ def discover(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[Item]:
     if not root.is_dir():
         return items
     for dirpath, _dirs, files in os.walk(root):
+        resolved_dir = Path(dirpath).resolve()
+        info: dict[str, Any] = {}
+        for parent in (resolved_dir, *resolved_dir.parents):
+            if parent in by_folder:
+                info = by_folder[parent]
+                break
         for name in files:
-            if Path(name).suffix.lower() not in VIDEO_EXTS:
+            if os.path.splitext(name)[1].lower() not in VIDEO_EXTS:
                 continue
-            path = (Path(dirpath) / name).resolve()
-            info: dict[str, Any] = {}
-            for parent in (path.parent, *path.parent.parents):
-                if parent in by_folder:
-                    info = by_folder[parent]
-                    break
+            path = resolved_dir / name
             number = episode_of(name)
             if number is not None and number <= int(info.get("progress") or 0):
                 continue
-            title = info.get("title") or path.parent.name
+            title = info.get("title") or resolved_dir.name
             label = f"{title} - E{number:02d}" if number else f"{title} - {name}"
             items.append(Item(label, path, info.get("media_id"), number, info.get("total")))
     return sorted(items, key=lambda i: (i.label.lower(), i.episode or 0, str(i.path).lower()))

@@ -74,15 +74,15 @@ def find_watched(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[dict
         return items
     for dirpath, _dirs, files in os.walk(root):
         resolved_dir = Path(dirpath).resolve()
+        info: dict[str, Any] = {}
+        for parent in (resolved_dir, *resolved_dir.parents):
+            if parent in by_folder:
+                info = by_folder[parent]
+                break
         for name in files:
             if os.path.splitext(name)[1].lower() not in VIDEO_EXTS:
                 continue
             path = resolved_dir / name
-            info: dict[str, Any] = {}
-            for parent in (resolved_dir, *resolved_dir.parents):
-                if parent in by_folder:
-                    info = by_folder[parent]
-                    break
             progress = int(info.get("progress") or 0)
             number = episode_of(name)
             if number is None or number > progress:
