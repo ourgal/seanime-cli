@@ -1,0 +1,141 @@
+# seanime-cli
+
+Download HEVC/AV1 anime releases into your [Seanime](https://github.com/Seanime/Seanime) library — automated release hunting, smart torrent selection, and AniList planning, all driven by one small CLI.
+
+The CLI never touches torrents or AniList itself; it calls the local Seanime server, which handles downloading, smart file selection, and playback tracking. You need a running Seanime instance with a working AniList token and a torrent provider configured.
+
+## Features
+
+- **Safe by default**: resolves the title, inspects the library, and prints the selected releases *before* anything is downloaded or added to AniList. Nothing happens until you confirm.
+- **Codec-aware selection**: accepts only HEVC/x265 or AV1 1080p releases. Prefers a complete Judas-style season batch, then DKB/EMBER/ASW-style x265 groups, then AV1.
+- **No gaps, no H.264 seasons**: if some episodes have no acceptable release, one retry searches any 1080p codec and fills only the uncovered episodes — as singles. An H.264 season pack is never downloaded, and an episode with no release at all means nothing is downloaded.
+- **Clipboard input**: run with no title and the query comes from your clipboard (title, or an AniList/MAL link).
+- **Keep-watching mode** (`--watch`): lists downloaded-but-unwatched episodes (fzf when installed, otherwise a numbered prompt) and plays the selection through Seanime's own media player — AniList progress advances itself.
+- **Batch sync** (`--all`): processes every Releasing series on your AniList Watching list in one pass, downloading only episodes that are neither watched nor already on disk.
+- **Library scan** (`--scan`): tells Seanime to rescan its library folders so files added outside the downloader get registered server-side.
+- **Zero dependencies**: stdlib only; `uv`, `pytest` (dev) and `fzf` (for `--watch`) are the only requirements.
+
+## Installation
+
+```bash
+git clone <this repo> && cd seanime-cli
+uv sync
+```
+
+Then run it whenever you want a new series downloaded:
+
+```bash
+uv run seanime-cli
+```
+
+## Usage
+
+### Download one series
+
+```bash
+# title as argument
+uv run seanime-cli "Mushoku Tensei III"
+
+# or paste a title/link and run without arguments
+uv run seanime-cli
+
+# skip the interactive confirmation
+uv run seanime-cli "Mushoku Tensei III" --yes
+```
+
+The query is resolved on AniList through Seanime's token + cache. If the match is ambiguous, the top candidates are listed and `--pick N` selects one.
+
+### Watch what you have
+
+```bash
+uv run seanime-cli --watch
+```
+
+Lists every downloaded episode AniList hasn't marked watched (under the library root), selects one (fzf when installed, otherwise a numbered prompt), and plays it via Seanime. AniList progress advances itself.
+
+### Sync your whole backlog
+
+```bash
+# every Releasing series on the AniList Watching list, in one batch
+uv run seanime-cli --all
+
+# review what would be downloaded first
+uv run seanime-cli --all --dry-run
+```
+
+`--all` needs no title. All plans are shown first and one confirmation covers the whole batch. Series already have a list status, so their AniList entries are never changed. On a re-run, only episodes still missing from the library folder are downloaded, so new episodes are picked up without re-fetching what's already on disk.
+
+Airing/releasing series have no finished season pack, so they're searched per episode; releasing series use the aired count (`nextAiringEpisode` − 1, or `--episodes N`) as the target. Watched episodes are skipped.
+
+### Refresh the library index
+
+```bash
+uv run seanime-cli --scan
+```
+
+Ask Seanime to rescan its configured library folders (files added outside the downloader get registered), then exit.
+
+### Options
+
+| Flag | Meaning |
+| --- | --- |
+| `--scan` | Rescan Seanime's library folders, then exit |
+| `--all` | Process every Releasing series on the AniList Watching list |
+| `--watch` | Pick an unwatched downloaded episode with fzf and play it |
+| `--provider NAME` | Torrent provider (repeatable or comma separated; default `animetosho-new`) |
+| `--lib PATH` | Library root (default `~/Videos/Seanime`) |
+| `--base URL` | Seanime base URL (default `http://localhost:43211`) |
+| `--pick N` | Pick the Nth AniList search result |
+| `--episodes N` | Target episode count (default: all for a finished series, aired count for a releasing one) |
+| `--dry-run` | Search and select, but do not download |
+| `-y, --yes` | Download without confirmation |
+| `--ignore-library` | Select releases even when the title is already in the library |
+| `--no-planning` | Do not add the title to the AniList Planning list |
+| `--max-batch-probes N` | How many batch torrents to inspect for episode coverage (default 20) |
+| `-v, --verbose` | Print progress details |
+
+## Workflow
+
+CLI for a single title:
+
+1. Resolve the title on AniList through Seanime.
+2. If the library already has the files, stop (use `--ignore-library` to override).
+3. Search torrents (batch first, then per episode).
+4. Accept only HEVC/x265 or AV1 1080p releases, preferring a complete Judas-style batch, then DKB/EMBER/ASW-style x265 groups, then AV1.
+5. For episodes no acceptable release covers, retry once with any 1080p codec and use those only for the uncovered episodes (H.264 as single-episode fill only).
+6. If even that leaves an episode uncovered, download nothing.
+7. Otherwise add the torrents and put the title on the AniList Planning list.
+
+Exit codes: `0` success, `1` error, `2` ambiguous match (use `--pick`), `3` skipped (already in library or nothing to do).
+
+## Development
+
+```bash
+make test        # run pytest
+make cov         # run pytest with coverage (fails under 90%)
+```
+
+The project is a plain Python package under `src/anime_fetch`; module layout:
+
+```
+src/anime_fetch/
+  cli.py        # argparse entry point and mode dispatch
+  single.py     # single-title workflow
+  batch.py      # --all batch workflow
+  watch.py      # --watch fzf playback
+  resolve.py    # title -> AniList media entry
+  search.py     # torrent searching and candidate construction
+  pick.py       # codec filtering and release selection
+  plan.py       # build/commit a release plan
+  media.py      # titles, library folders, episode numbers
+  seanime.py    # Seanime API client
+  net.py        # tiny JSON-over-HTTP helper (stdlib only)
+  text.py       # clipboard input and confirmation
+  report.py     # human-readable plan output
+```
+
+## Requirements
+
+- Python 3.11+
+- A local Seanime server (default `http://localhost:43211`) with AniList token and torrent provider configured
+- `fzf` is optional: `--watch` uses it when present, and falls back to a numbered prompt without it
