@@ -459,6 +459,31 @@ def _fake_client(monkeypatch, cls=FakeSeanime):
     return instances
 
 
+def test_scan_flag_triggers_server_scan(monkeypatch, tmp_path) -> None:
+    class ScanSeanime(FakeSeanime):
+        def __init__(self, base, provider):
+            super().__init__(base, provider)
+            self.scans: list = []
+
+        def scan_library(self):
+            self.scans.append(1)
+
+    instances = _fake_client(monkeypatch, ScanSeanime)
+
+    assert cli.main(["--scan", "--lib", str(tmp_path)]) == cli.EXIT_OK
+    assert instances[0].scans == [1]
+
+
+def test_scan_flag_reports_scan_failure(monkeypatch, tmp_path) -> None:
+    class BrokenScan(FakeSeanime):
+        def scan_library(self):
+            raise cli.SeanimeError("library scan failed: HTTP 500 from http://x")
+
+    _fake_client(monkeypatch, BrokenScan)
+
+    assert cli.main(["--scan", "--lib", str(tmp_path)]) == cli.EXIT_ERROR
+
+
 def _write_episodes(folder, numbers):
     folder.mkdir(parents=True)
     for number in numbers:

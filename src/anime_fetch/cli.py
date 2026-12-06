@@ -31,11 +31,16 @@ AniList entry is never changed.
 With no title argument (and without `--all`) the query is read from the system
 clipboard. The match and the selected releases are printed first; nothing is
 downloaded or added to AniList until the user confirms.
+
+With `--scan` no title is needed: Seanime rescans its configured library
+folders so files added outside the downloader get registered server-side,
+then the CLI exits.
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 
 from . import batch, pick, single, watch
 from .config import (
@@ -89,6 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("query", nargs="*",
                         help="anime title (romaji, English or native); omit to read the clipboard")
+    parser.add_argument("--scan", action="store_true",
+                        help="tell Seanime to rescan its library folders, then exit")
     parser.add_argument("--all", action="store_true",
                         help="process every Releasing series on the AniList Watching list; "
                              "download aired episodes that are neither watched nor on disk")
@@ -124,6 +131,14 @@ def main(argv: list[str] | None = None) -> int:
     providers = list(dict.fromkeys(providers))
     clients = [Seanime(args.base, provider) for provider in providers]
 
+    if args.scan:
+        try:
+            clients[0].scan_library()
+        except SeanimeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+        print("Seanime library scan requested")
+        return EXIT_OK
     if args.watch:
         return watch.run(args, clients[0])
     if args.all:

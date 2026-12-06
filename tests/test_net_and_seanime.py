@@ -242,6 +242,20 @@ def test_play_wraps_http_error() -> None:
         client.play("C:/lib/Show/Show - 01.mkv")
 
 
+def test_scan_library_posts_to_scan_endpoint() -> None:
+    client = StubSeanime({"/library/scan": {"data": []}})
+    client.scan_library()
+    path, payload = client.calls[0]
+    assert path == "/library/scan"
+    assert payload == {}
+
+
+def test_scan_library_wraps_http_error() -> None:
+    client = StubSeanime({"/library/scan": HttpError(500, "boom", "http://x")})
+    with pytest.raises(seanime.SeanimeError, match="library scan failed"):
+        client.scan_library()
+
+
 def test_search_torrents_body() -> None:
     client = StubSeanime({"/torrent/search": {"data": {"torrents": [{"name": "x"}]}}})
     media = {"id": 1}

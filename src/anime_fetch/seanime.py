@@ -83,6 +83,17 @@ class Seanime:
             raise SeanimeError(f"could not set Planning for {media_id}: {exc}") from None
         return "PLANNING"
 
+    def scan_library(self) -> None:
+        """Ask Seanime to rescan the library folders (new files get indexed).
+
+        The server ignores its own response; the client re-fetches what it
+        needs, so this returns as soon as the scan is queued.
+        """
+        try:
+            self._post("/library/scan", {})
+        except HttpError as exc:
+            raise SeanimeError(f"library scan failed: {exc}") from None
+
     def play(self, filepath: str) -> None:
         """Ask Seanime to play a local file with its configured media player.
 
