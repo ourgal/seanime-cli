@@ -1,35 +1,27 @@
-"""Play a downloaded episode with mpv and sync Seanime's watched progress.
+"""Pick a downloaded episode with fzf and let the Seanime server play it.
 
 `--watch` lists the video files under the library root that AniList has not
-marked watched, lets fzf pick one, plays it with mpv, and once playback passes
---watch-threshold advances that episode's AniList progress through Seanime's
-library update-progress endpoint. Files Seanime has not indexed are still
-playable; only the progress write is skipped for them.
+marked watched, lets fzf pick one, and asks the Seanime server to play it with
+its configured media player. Seanime tracks the playback itself and advances
+AniList progress, so the CLI only hands over the file path.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
-import tempfile
-import time
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .batch import entry_progress
 from .config import EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .net import HttpError
 from .pick import VIDEO_EXTS, episode_of
 from .seanime import Seanime, SeanimeError
-
-_WIN_PIPE = "\\\\.\\pipe\\"
 
 
 @dataclass
@@ -104,113 +96,10 @@ def choose(items: list[Item], *, fzf: str = "fzf") -> Item | None:
     return next((item for item in items if str(item.path) == selected), None)
 
 
-def _ipc_address(name: str) -> str:
-    if sys.platform == "win32":
-        return _WIN_PIPE + name
-    return os.path.join(tempfile.gettempdir(), name + ".sock")
-
-
-def _connect(address: str, *, timeout: float = 10.0):
-    """Open mpv's JSON IPC connection (named pipe on Windows, socket elsewhere)."""
-    deadline = time.monotonic() + timeout
-    if sys.platform == "win32":
-        while time.monotonic() < deadline:
-            try:
-                return open(address, "r+b", buffering=0)
-            except OSError:
-                time.sleep(0.1)
-    else:
-        while time.monotonic() < deadline:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            try:
-                sock.connect(address)
-                return sock.makefile("rwb", buffering=0)
-            except OSError:
-                sock.close()
-                time.sleep(0.1)
-    raise RuntimeError("could not connect to mpv's IPC socket")
-
-
-def _property(conn, name: str, request_id: int = 1) -> Any:
-    try:
-        conn.write((json.dumps({"command": ["get_property", name],
-                                "request_id": request_id}) + "\n").encode())
-    except OSError:
-        return None
-    while True:
-        line = conn.readline()
-        if not line:
-            return None
-        try:
-            message = json.loads(line)
-        except (ValueError, UnicodeDecodeError):
-            continue
-        if message.get("request_id") == request_id:
-            return message.get("data")
-
-
-def play_and_track(
-    item: Item, threshold: int, mark: Callable[[Item], bool],
-    *, mpv: str, report: Callable[[Item, float, float], bool] | None = None,
-) -> bool:
-    """Play ``item``; call ``mark`` once when playback passes ``threshold``.
-
-    If playback stops before the threshold, ``report(item, seconds, duration)``
-    is called with the last position so the partial progress is not lost.
-    """
-    name = "animefetch" + uuid.uuid4().hex
-    address = _ipc_address(name)
-    proc = subprocess.Popen(
-        [mpv, "--input-ipc-server=" + name, str(item.path)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    attempted = False
-    last_time = 0.0
-    last_duration = 0.0
-    try:
-        conn = _connect(address)
-        try:
-            while proc.poll() is None:
-                percent = _property(conn, "percent-pos")
-                pos = _property(conn, "time-pos")
-                dur = _property(conn, "duration")
-                if isinstance(pos, (int, float)) and pos > last_time:
-                    last_time = float(pos)
-                if isinstance(dur, (int, float)) and dur > last_duration:
-                    last_duration = float(dur)
-                if isinstance(percent, (int, float)) and percent >= threshold and not attempted:
-                    attempted = True
-                    print(f"Watched : {percent:.0f}% reached")
-                    mark(item)
-                time.sleep(1.0)
-        finally:
-            conn.close()
-    finally:
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-        if sys.platform != "win32":
-            try:
-                os.unlink(address)
-            except OSError:
-                pass
-    if not attempted and report is not None and last_time > 0 and last_duration > 0:
-        report(item, last_time, last_duration)
-    return attempted
-
-
 def run(args: argparse.Namespace, client: Seanime) -> int:
-    threshold = args.watch_threshold
-    if not 1 <= threshold <= 100:
-        print("error: --watch-threshold must be between 1 and 100", file=sys.stderr)
-        return EXIT_ERROR
-    fzf, mpv = shutil.which("fzf"), shutil.which("mpv")
-    if fzf is None or mpv is None:
-        missing = [n for n, path in (("fzf", fzf), ("mpv", mpv)) if path is None]
-        print(f"error: {' and '.join(missing)} not found on PATH", file=sys.stderr)
+    fzf = shutil.which("fzf")
+    if fzf is None:
+        print("error: fzf not found on PATH", file=sys.stderr)
         return EXIT_ERROR
 
     try:
@@ -237,37 +126,11 @@ def run(args: argparse.Namespace, client: Seanime) -> int:
         print("Cancelled: nothing played")
         return EXIT_SKIP
 
-    def mark(selected: Item) -> bool:
-        if selected.media_id is None or selected.episode is None:
-            print("Watched : no Seanime entry/episode for this file; progress not updated")
-            return False
-        # AniList reports episodes=null for ongoing series; passing the episode
-        # as the total would make the endpoint treat it as the last episode and
-        # mark the whole series Completed. -1 is Seanime's "unknown total"
-        # sentinel (see its playback manager), so it advances without completing.
-        total = selected.total if isinstance(selected.total, int) and selected.total > 0 else -1
-        try:
-            client.update_progress(int(selected.media_id), selected.episode, total)
-        except (SeanimeError, HttpError) as exc:
-            print(f"error: could not update Seanime progress: {exc}", file=sys.stderr)
-            return False
-        print(f"Watched : {selected.label} -> Seanime progress {selected.episode}")
-        return True
-
-    def report_position(selected: Item, current_time: float, duration: float) -> bool:
-        if selected.media_id is None or selected.episode is None:
-            return False
-        try:
-            client.update_continuity(
-                int(selected.media_id), selected.episode,
-                current_time, duration, selected.path.as_posix(),
-            )
-        except (SeanimeError, HttpError) as exc:
-            print(f"warning: could not save playback position: {exc}", file=sys.stderr)
-            return False
-        print(f"Position: {selected.label} -> saved {current_time:.0f}s / {duration:.0f}s in Seanime")
-        return True
-
     print(f"Playing : {item.path}")
-    play_and_track(item, threshold, mark, mpv=mpv, report=report_position)
+    try:
+        client.play(item.path.as_posix())
+    except (SeanimeError, HttpError) as exc:
+        print(f"error: could not play in Seanime: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print("Watched : Seanime is playing it; progress is tracked there")
     return EXIT_OK

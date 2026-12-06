@@ -228,6 +228,20 @@ def test_set_planning_wraps_http_error() -> None:
         client.set_planning(1)
 
 
+def test_play_sends_path_payload() -> None:
+    client = StubSeanime({"/playback-manager/play": {"data": True}})
+    client.play("C:/lib/Show/Show - 01.mkv")
+    path, payload = client.calls[0]
+    assert path == "/playback-manager/play"
+    assert payload == {"path": "C:/lib/Show/Show - 01.mkv"}
+
+
+def test_play_wraps_http_error() -> None:
+    client = StubSeanime({"/playback-manager/play": HttpError(400, "bad", "http://x")})
+    with pytest.raises(seanime.SeanimeError, match="could not play"):
+        client.play("C:/lib/Show/Show - 01.mkv")
+
+
 def test_search_torrents_body() -> None:
     client = StubSeanime({"/torrent/search": {"data": {"torrents": [{"name": "x"}]}}})
     media = {"id": 1}
