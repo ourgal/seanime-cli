@@ -44,14 +44,136 @@ of the UI:
 
 ```toml
 [settings.library]
-libraryPath = "/data/media/Seanime"
+libraryPath = "C:/Users/zxc/Videos/Seanime"
+autoUpdateProgress = true
+disableUpdateCheck = false
+torrentProvider = "animetosho-new"
+autoSelectTorrentProvider = ""
 autoScan = true
+enableOnlinestream = false
+includeOnlineStreamingInLibrary = false
+disableAnimeCardTrailers = false
+enableManga = true
+dohProvider = ""
+openTorrentClientOnStart = false
+openWebURLOnStart = false
+refreshLibraryOnStart = false
+autoPlayNextEpisode = true
+enableWatchContinuity = true
+autoSyncOfflineLocalData = false
+scannerMatchingThreshold = 0
+scannerMatchingAlgorithm = ""
+autoSyncToLocalAccount = false
+autoSaveCurrentMediaOffline = false
+useFallbackMetadataProvider = false
+scannerUseLegacyMatching = false
+scannerConfig = ""
+updateChannel = "github"
+enableExtensionSecureMode = false
+defaultPlaybackSource = ""
+showTorrentAvailability = false
+
+[settings.mediaPlayer]
+defaultPlayer = "mpv"
+host = "127.0.0.1"
+vlcUsername = ""
+vlcPassword = "***"
+vlcPort = 8080
+vlcPath = "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
+mpcPort = 13579
+mpcPath = "C:/Program Files/MPC-HC/mpc-hc64.exe"
+mpvSocket = "\\\\.\\pipe\\mpv_ipc"
+mpvPath = ""
+mpvArgs = ""
+iinaSocket = "/tmp/iina_socket"
+iinaPath = ""
+iinaArgs = ""
+vcTranslate = false
+vcTranslateTargetLanguage = ""
+vcTranslateProvider = ""
+vcTranslateApiKey = ""
+vcTranslateBaseUrl = ""
+vcTranslateModel = ""
+mpvPrismLogging = false
+mpvPrismEnabled = false
+screenshotDir = ""
 
 [settings.torrent]
-# any key from Seanime's settings page
+defaultTorrentClient = "qbittorrent"
+qbittorrentPath = "C:/Program Files/qBittorrent/qbittorrent.exe"
+qbittorrentHost = "127.0.0.1"
+qbittorrentPort = 8081
+qbittorrentUsername = ""
+qbittorrentPassword = "***"
+qbittorrentTags = ""
+qbittorrentCategory = ""
+transmissionPath = "C:/Program Files/Transmission/transmission-qt.exe"
+transmissionHost = "127.0.0.1"
+transmissionPort = 9091
+transmissionUsername = ""
+transmissionPassword = "***"
+seanimePort = 50007
+seanimeMaxConnections = 50
+seanimeDownloadLimit = 0
+seanimeUploadLimit = 0
+seanimeMaxActiveDownloads = 3
+showActiveTorrentCount = false
+hideTorrentList = false
+
+[settings.manga]
+defaultMangaProvider = ""
+mangaAutoUpdateProgress = false
+mangaLocalSourceDirectory = ""
+
+[settings.anilist]
+hideAudienceScore = false
+enableAdultContent = true
+blurAdultContent = false
+disableCacheLayer = false
+
+[settings.autoDownloader]
+provider = ""
+interval = 20
+enabled = false
+downloadAutomatically = true
+enableEnhancedQueries = true
+enableSeasonCheck = false
+useDebrid = false
+
+[settings.discord]
+enableRichPresence = false
+enableAnimeRichPresence = true
+enableMangaRichPresence = true
+richPresenceHideSeanimeRepositoryButton = false
+richPresenceShowAniListMediaButton = false
+richPresenceShowAniListProfileButton = false
+richPresenceUseMediaTitleStatus = false
+
+[settings.notifications]
+disableNotifications = false
+disableAutoDownloaderNotifications = false
+disableAutoScannerNotifications = false
+
+[settings.nakama]
+enabled = true
+username = "nuc"
+isHost = true
+hostPassword = "***"
+remoteServerURL = "http://192.168.0.108:43211"
+remoteServerPassword = "***"
+includeNakamaAnimeLibrary = true
+hostShareLocalAnimeLibrary = true
+hostEnablePortForwarding = false
 ```
 
+That's every setting group Seanime's settings page offers. Keys you omit keep the
+server's current value; run `--configure` after editing to apply.
+
 A sync failure (server down, not onboarded) is a warning; the CLI keeps running.
+
+Run `seanime-cli --configure` to set Seanime's server settings from the config
+file's `[settings]` section (config is the source of truth). Every normal run
+also applies `[settings]` before doing anything else.
 
 ## Usage
 

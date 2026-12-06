@@ -35,6 +35,9 @@ downloaded or added to AniList until the user confirms.
 With `--scan` no title is needed: Seanime rescans its configured library
 folders so files added outside the downloader get registered server-side,
 then the CLI exits.
+
+With `--configure` no title is needed: the config file's `[settings]` section
+is applied to Seanime's settings, and the CLI exits.
 """
 
 from __future__ import annotations
@@ -144,6 +147,8 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
                         help="anime title (romaji, English or native); omit to read the clipboard")
     parser.add_argument("--scan", action="store_true",
                         help="tell Seanime to rescan its library folders, then exit")
+    parser.add_argument("--configure", action="store_true",
+                        help="set Seanime's settings from the config's [settings] section, then exit")
     parser.add_argument("--all", action="store_true",
                         help="process every Releasing series on the AniList Watching list; "
                              "download aired episodes that are neither watched nor on disk")
@@ -170,6 +175,21 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
     return parser
 
 
+def _configure(cfg: dict[str, object], client: Seanime) -> int:
+    """--configure: set Seanime's settings from the config file."""
+    section = cfg.get("settings")
+    if not isinstance(section, dict) or not section:
+        print("config has no [settings]; nothing applied", file=sys.stderr)
+        return EXIT_SKIP
+    try:
+        client.sync_settings(section)
+    except SeanimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print("Seanime settings applied from config")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     cfg = load_config()
     args = build_parser(cfg).parse_args(argv)
@@ -179,6 +199,9 @@ def main(argv: list[str] | None = None) -> int:
         providers += [p.strip() for p in raw.split(",") if p.strip()]
     providers = list(dict.fromkeys(providers))
     clients = [Seanime(args.base, provider) for provider in providers]
+
+    if args.configure:
+        return _configure(cfg, clients[0])
 
     settings = cfg.get("settings")
     if isinstance(settings, dict) and settings:

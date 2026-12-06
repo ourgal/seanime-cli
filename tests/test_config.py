@@ -78,3 +78,29 @@ def test_main_ignores_broken_settings_sync(monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli, "Seanime", FakeClient)
     assert cli.main(["--scan"]) == cli.EXIT_OK
     assert "warning" in capsys.readouterr().err
+
+
+class FakeConfigureClient:
+    def __init__(self, base, provider):
+        self.synced: list = []
+
+    def sync_settings(self, overrides):
+        self.synced.append(overrides)
+
+
+def test_configure_applies_config(monkeypatch) -> None:
+    client = FakeConfigureClient(None, None)
+    monkeypatch.setattr(cli, "load_config",
+                        lambda: {"settings": {"library": {"autoScan": False}}})
+    monkeypatch.setattr(cli, "Seanime", lambda base, provider: client)
+    assert cli.main(["--configure"]) == cli.EXIT_OK
+    assert client.synced == [{"library": {"autoScan": False}}]
+
+
+def test_configure_without_settings_section(monkeypatch, capsys) -> None:
+    client = FakeConfigureClient(None, None)
+    monkeypatch.setattr(cli, "load_config", lambda: {})
+    monkeypatch.setattr(cli, "Seanime", lambda base, provider: client)
+    assert cli.main(["--configure"]) == cli.EXIT_SKIP
+    assert "nothing applied" in capsys.readouterr().err
+    assert client.synced == []
