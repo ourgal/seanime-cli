@@ -8,7 +8,7 @@
 ARGS          ?=
 .DEFAULT_GOAL := run
 
-.PHONY: run test cov lint typecheck
+.PHONY: run test cov lint typecheck profile
 run:
 	uv run seanime-cli $(ARGS)
 
@@ -23,3 +23,6 @@ lint:
 
 typecheck:
 	uv run ty check
+
+profile:
+	uv run py-spy record -o profile.svg --duration 10 -- python scripts/profile.py --duration 8
