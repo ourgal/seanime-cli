@@ -25,4 +25,8 @@ typecheck:
 	uv run ty check
 
 profile:
-	uv run py-spy record -o profile.svg --duration 10 -- python scripts/profile.py --duration 8
+	rm -f profile.pid; \
+	PROFILE_PID_FILE=profile.pid uv run python scripts/profile.py --duration 8 & \
+	sleep 1; \
+	uv run py-spy record -o profile.svg --duration 10 --pid $$(cat profile.pid) --nonblocking; \
+	wait

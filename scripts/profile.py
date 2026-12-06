@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import sys
 import tempfile
@@ -149,6 +150,9 @@ def main() -> int:
     parser.add_argument("--output", default="",
                         help="output path (used by py-spy record, ignored here)")
     args = parser.parse_args()
+    pid_file = os.environ.get("PROFILE_PID_FILE")
+    if pid_file:
+        Path(pid_file).write_text(str(os.getpid()))
     run(args.duration)
     return 0
 
