@@ -30,7 +30,9 @@ def clipboard_text() -> str | None:
         if shutil.which(command[0]) is None:
             continue
         try:
-            result = subprocess.run(command, capture_output=True, timeout=10)
+            # check is off on purpose: a non-zero exit means "tool missing",
+            # which is handled below by checking returncode
+            result = subprocess.run(command, capture_output=True, timeout=10)  # noqa: PLW1510
         except (OSError, subprocess.SubprocessError):
             continue
         text = result.stdout.decode("utf-8", "replace").strip()

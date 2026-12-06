@@ -60,11 +60,7 @@ def codec_of(name: str, *, any_codec: bool = False) -> str | None:
 
 def acceptable_release(name: str, *, any_codec: bool = False) -> bool:
     """True when the name is a 1080p HEVC/AV1 release (any codec: also H.264)."""
-    if codec_of(name, any_codec=any_codec) is None:
-        return False
-    if _RES_BAD.search(name):
-        return False
-    return True
+    return codec_of(name, any_codec=any_codec) is not None and not _RES_BAD.search(name)
 
 
 def episode_of(text: str) -> int | None:
@@ -153,9 +149,7 @@ def matches_season(name: str, hint: int | None) -> bool:
         return True
     if roman and re.search(rf"(?<![a-z]){roman}(?![a-z])", lowered):
         return True
-    if re.search(rf"(?<![a-z0-9]){hint}(?![a-z0-9])", lowered):
-        return True
-    return False
+    return bool(re.search(rf"(?<![a-z0-9]){hint}(?![a-z0-9])", lowered))
 
 
 def coverage_from_files(paths: list[str], total: int) -> set[int]:

@@ -12,8 +12,8 @@ from . import pick
 from .config import EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .media import base_title, is_ongoing, series_destination, titles_of
 from .net import HttpError
-from .search import build_candidates, gather
 from .seanime import Seanime, SeanimeError
+from .search import build_candidates, gather
 
 
 def ensure_planning(

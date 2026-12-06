@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable
+from typing import Any
 
 from .config import EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .media import aired_episode_count, library_episodes, series_destination, titles_of
@@ -174,8 +175,10 @@ def run_all(
     failed_plans = [r for r in results if r.code == EXIT_ERROR]
     skipped = [r for r in results if r.code == EXIT_SKIP]
     for result in queued:
-        print_plan(result.plan, result.destination, wanted=result.wanted)
-    torrent_count = sum(len(r.plan.torrents) for r in queued)  # type: ignore[union-attr]
+        plan = result.plan
+        if plan is not None:
+            print_plan(plan, result.destination, wanted=result.wanted)
+    torrent_count = sum(len(r.plan.torrents) for r in queued if r.plan is not None)
     print(f"Batch summary: {len(queued)} series queued ({torrent_count} torrent(s)), "
           f"{len(skipped)} skipped, {len(failed_plans)} error(s)")
 

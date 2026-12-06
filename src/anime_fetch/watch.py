@@ -90,7 +90,8 @@ def choose(items: list[Item], *, fzf: str = "fzf") -> Item | None:
     if shutil.which(fzf) is None:
         raise RuntimeError(f"{fzf} is not on PATH")
     text = "".join(f"{item.label}\t{item.path}\n" for item in items)
-    result = subprocess.run([fzf], input=text, capture_output=True, text=True)
+    # fzf exits non-zero when the user cancels (Esc/Ctrl-C); that is not an error
+    result = subprocess.run([fzf], input=text, capture_output=True, text=True)  # noqa: PLW1510
     if result.returncode != 0 or not result.stdout:
         return None
     selected = result.stdout.splitlines()[0].split("\t", 1)[-1].strip()

@@ -43,6 +43,13 @@ import argparse
 import sys
 
 from . import batch, pick, single, watch
+from .batch import (
+    batch_targets,
+    entry_media_id,
+    entry_progress,
+    run_all,
+    select_watching_releasing,
+)
 from .config import (
     DEFAULT_LIB,
     EXIT_AMBIGUOUS,
@@ -72,19 +79,58 @@ from .plan import (
 )
 from .report import human_size, print_plan
 from .resolve import Ambiguous, resolve_media
-from .search import build_candidates, gather
 from .seanime import DEFAULT_BASE, DEFAULT_PROVIDER, Seanime, SeanimeError
+from .search import build_candidates, gather
 from .text import clipboard_text, confirm, query_from_text
-from .batch import (
-    batch_targets,
-    entry_media_id,
-    entry_progress,
-    run_all,
-    select_watching_releasing,
-)
 
 # The names above are re-exported so existing callers and tests can keep
-# importing them from `anime_fetch.cli`, where they used to live.
+# importing them from `anime_fetch.cli`, where they used to live. __all__
+# documents the public surface and keeps ruff's F401 from dropping them.
+__all__ = [
+    "DEFAULT_BASE",
+    "DEFAULT_LIB",
+    "DEFAULT_PROVIDER",
+    "EXIT_AMBIGUOUS",
+    "EXIT_ERROR",
+    "EXIT_OK",
+    "EXIT_SKIP",
+    "ONGOING_STATUSES",
+    "Ambiguous",
+    "HttpError",
+    "PlanResult",
+    "Seanime",
+    "SeanimeError",
+    "aired_episode_count",
+    "base_title",
+    "batch",
+    "batch_targets",
+    "build_candidates",
+    "build_plan",
+    "clipboard_text",
+    "commit_plan",
+    "confirm",
+    "count_videos",
+    "describe_media",
+    "ensure_planning",
+    "entry_media_id",
+    "entry_progress",
+    "episode_files",
+    "gather",
+    "human_size",
+    "library_episodes",
+    "normalize",
+    "pick",
+    "print_plan",
+    "query_from_text",
+    "resolve_media",
+    "run_all",
+    "safe_folder",
+    "select_watching_releasing",
+    "series_destination",
+    "single",
+    "titles_of",
+    "watch",
+]
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Type
+from typing import Any
 
 from .config import EXIT_AMBIGUOUS, EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .media import (
@@ -29,7 +30,7 @@ def run(
     args: argparse.Namespace,
     clients: list[Seanime],
     *,
-    seanime_cls: Type[Seanime],
+    seanime_cls: type[Seanime],
     confirm_fn: Callable[[str], bool],
 ) -> int:
     client = clients[0]
@@ -134,7 +135,7 @@ def run(
         return EXIT_OK
 
     status = ((entry or {}).get("listData") or {}).get("status")
-    actions = [f"download {len(result.plan.torrents)} torrent(s)"]  # type: ignore[union-attr]
+    actions = [f"download {len(result.plan.torrents)} torrent(s)"]
     if not args.no_planning and not status:
         actions.append("add to AniList Planning")
     if not args.yes and not confirm_fn(f"Confirm  : {' and '.join(actions)}?"):
