@@ -1,12 +1,12 @@
 [project]
-name = "anime-fetch"
+name = "seanime-cli"
 version = "0.1.0"
 description = "Automate the HEVC/AV1 anime download workflow against a local Seanime server"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-anime-fetch = "anime_fetch.cli:main"
+seanime-cli = "anime_fetch.cli:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,4 +1,4 @@
-"""anime-fetch: check the Seanime library, then download a HEVC/AV1 release.
+"""seanime-cli: check the Seanime library, then download a HEVC/AV1 release.
 
 Standard workflow (matches the user's rules):
   1. resolve the title on AniList through Seanime;
@@ -89,7 +89,7 @@ from .batch import (
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="anime-fetch",
+        prog="seanime-cli",
         description="Download a HEVC/AV1 anime release into the Seanime library.",
     )
     parser.add_argument("query", nargs="*",

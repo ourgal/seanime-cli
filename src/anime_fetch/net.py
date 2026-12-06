@@ -36,7 +36,7 @@ def request_json(
 ) -> Any:
     """Perform a JSON request, retrying transient failures."""
     data = None
-    headers = {"Accept": "application/json", "User-Agent": "anime-fetch/0.1"}
+    headers = {"Accept": "application/json", "User-Agent": "seanime-cli/0.1"}
     if payload is not None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json"

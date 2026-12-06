@@ -1,4 +1,4 @@
-"""Shared constants for anime-fetch."""
+"""Shared constants for seanime-cli."""
 
 from __future__ import annotations
 
