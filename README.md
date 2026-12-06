@@ -285,6 +285,6 @@ src/anime_fetch/
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.13+
 - A local Seanime server (default `http://localhost:43211`) with AniList token and torrent provider configured
 - `fzf` is optional: `--watch` uses it when present, and falls back to a numbered prompt without it

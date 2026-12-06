@@ -2,7 +2,7 @@
 name = "seanime-cli"
 version = "0.1.0"
 description = "Automate the HEVC/AV1 anime download workflow against a local Seanime server"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
