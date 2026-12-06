@@ -176,6 +176,23 @@ class Seanime:
         files = (data or {}).get("data") or []
         return [f for f in files if isinstance(f, str)]
 
+    def stream(self, torrent: dict[str, Any]) -> dict[str, Any]:
+        """Stream a torrent via Seanime's streaming proxy and return the URL.
+
+        Seanime spins up a streaming server for the torrent and returns a
+        playable URL. The caller opens it in a media player; Seanime tracks
+        the playback and advances AniList progress itself.
+        """
+        body = {"torrent": torrent, "provider": torrent.get("provider") or self.provider}
+        try:
+            data = self._post("/stream", body, retries=0, timeout=120)
+        except HttpError as exc:
+            raise SeanimeError(f"could not stream {torrent.get('name')!r}: {exc}") from None
+        result = (data or {}).get("data") or {}
+        if not result.get("streamUrl"):
+            raise SeanimeError(f"stream returned no URL for {torrent.get('name')!r}")
+        return result
+
     def download(
         self,
         torrents: Iterable[dict[str, Any]],
