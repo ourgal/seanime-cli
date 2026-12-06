@@ -11,6 +11,7 @@ The CLI never touches torrents or AniList itself; it calls the local Seanime ser
 - **No gaps, no H.264 seasons**: if some episodes have no acceptable release, one retry searches any 1080p codec and fills only the uncovered episodes — as singles. An H.264 season pack is never downloaded, and an episode with no release at all means nothing is downloaded.
 - **Clipboard input**: run with no title and the query comes from your clipboard (title, or an AniList/MAL link).
 - **Keep-watching mode** (`--watch`): lists downloaded-but-unwatched episodes (fzf when installed, otherwise a numbered prompt) and plays the selection through Seanime's own media player — AniList progress advances itself.
+- **Torrent streaming** (`--stream`): lists each Watching series' unwatched episodes instantly (no torrent search), then searches torrents for the one you pick and streams it without downloading — AniList progress advances itself.
 - **Batch sync** (`--all`): processes every Releasing series on your AniList Watching list in one pass, downloading only episodes that are neither watched nor already on disk.
 - **Library scan** (`--scan`): tells Seanime to rescan its library folders so files added outside the downloader get registered server-side.
 - **Zero dependencies**: stdlib only; `uv`, `pytest` (dev) and `fzf` (for `--watch`) are the only requirements.
@@ -200,6 +201,18 @@ uv run seanime-cli --watch
 
 Lists every downloaded episode AniList hasn't marked watched (under the library root), selects one (fzf when installed, otherwise a numbered prompt), and plays it via Seanime. AniList progress advances itself.
 
+### Stream without downloading
+
+```bash
+# list every Watching series' unwatched episodes, pick one, stream it
+uv run seanime-cli --stream
+
+# or search one series only
+uv run seanime-cli --stream "Mushoku Tensei III"
+```
+
+`--stream` works like `--watch` but streams the episode from a torrent instead of playing a local file. First it scans the AniList Watching collection and lists each series' unwatched episodes — fast, no torrent search. After you pick a series and episode, it searches torrents for that single episode, filters to acceptable HEVC/AV1 releases, and streams the one you choose. Only one torrent search runs, so the episode list appears immediately.
+
 ### Sync your whole backlog
 
 ```bash
@@ -229,6 +242,7 @@ Ask Seanime to rescan its configured library folders (files added outside the do
 | `--scan` | Rescan Seanime's library folders, then exit |
 | `--all` | Process every Releasing series on the AniList Watching list |
 | `--watch` | Pick an unwatched downloaded episode with fzf and play it |
+| `--stream` | List Watching series' unwatched episodes, pick one, and stream it from a torrent |
 | `--provider NAME` | Torrent provider (repeatable or comma separated; default `animetosho-new`) |
 | `--lib PATH` | Library root (default `~/Videos/Seanime`) |
 | `--base URL` | Seanime base URL (default `http://localhost:43211`) |
@@ -272,6 +286,7 @@ src/anime_fetch/
   single.py     # single-title workflow
   batch.py      # --all batch workflow
   watch.py      # --watch fzf playback
+  stream.py     # --stream two-phase torrent streaming
   resolve.py    # title -> AniList media entry
   search.py     # torrent searching and candidate construction
   pick.py       # codec filtering and release selection
