@@ -97,6 +97,55 @@ def test_choose_requires_fzf(monkeypatch, tmp_path: Path) -> None:
         watch.choose([watch.Item("x", tmp_path / "x.mkv", 1, 1, 1)])
 
 
+def test_pick_by_number_selects(monkeypatch, tmp_path: Path) -> None:
+    first = watch.Item("Show - E01", tmp_path / "one.mkv", 7, 1, 12)
+    second = watch.Item("Show - E02", tmp_path / "two.mkv", 7, 2, 12)
+    monkeypatch.setattr(watch, "input", lambda prompt: "2", raising=False)
+
+    assert watch.pick_by_number([first, second]) is second
+
+
+def test_pick_by_number_invalid_then_valid(monkeypatch, tmp_path: Path) -> None:
+    item = watch.Item("Show - E01", tmp_path / "one.mkv", 7, 1, 12)
+    answers = iter(["9", "1"])
+    monkeypatch.setattr(watch, "input", lambda prompt: next(answers), raising=False)
+
+    assert watch.pick_by_number([item]) is item
+
+
+def test_pick_by_number_cancel_on_zero(monkeypatch, tmp_path: Path) -> None:
+    item = watch.Item("Show - E01", tmp_path / "one.mkv", 7, 1, 12)
+    monkeypatch.setattr(watch, "input", lambda prompt: "0", raising=False)
+
+    assert watch.pick_by_number([item]) is None
+
+
+def test_pick_by_number_eof_cancels(monkeypatch, tmp_path: Path) -> None:
+    item = watch.Item("Show - E01", tmp_path / "one.mkv", 7, 1, 12)
+
+    def raise_eof(prompt: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr(watch, "input", raise_eof, raising=False)
+    assert watch.pick_by_number([item]) is None
+
+
+def test_run_uses_number_picker_without_fzf(monkeypatch, tmp_path: Path) -> None:
+    client = FakeClient()
+    item = watch.Item("Show - E01", tmp_path / "show.mkv", 7, 1, 12)
+    args = argparse.Namespace(watch=True, lib=str(tmp_path))
+    monkeypatch.setattr(watch.shutil, "which", lambda name: None)
+    monkeypatch.setattr(watch, "entries_by_folder", lambda client: {})
+    monkeypatch.setattr(watch, "discover", lambda root, by_folder: [item])
+    monkeypatch.setattr(watch.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(watch, "input", lambda prompt: "1", raising=False)
+
+    code = watch.run(args, client)
+
+    assert code == cli.EXIT_OK
+    assert client.played == [item.path.as_posix()]
+
+
 class FakeClient:
     def __init__(self) -> None:
         self.played: list = []

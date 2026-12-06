@@ -1,9 +1,10 @@
 """Pick a downloaded episode with fzf and let the Seanime server play it.
 
 `--watch` lists the video files under the library root that AniList has not
-marked watched, lets fzf pick one, and asks the Seanime server to play it with
-its configured media player. Seanime tracks the playback itself and advances
-AniList progress, so the CLI only hands over the file path.
+marked watched, picks one (fzf when installed, otherwise a numbered prompt),
+and asks the Seanime server to play it with its configured media player. Seanime
+tracks the playback itself and advances AniList progress, so the CLI only hands
+over the file path.
 """
 
 from __future__ import annotations
@@ -96,11 +97,26 @@ def choose(items: list[Item], *, fzf: str = "fzf") -> Item | None:
     return next((item for item in items if str(item.path) == selected), None)
 
 
+def pick_by_number(items: list[Item]) -> Item | None:
+    """Fallback picker when fzf is not installed: numbered list + one prompt."""
+    print("Pick an episode to play (number, 0 to cancel):")
+    for index, item in enumerate(items, 1):
+        print(f"  {index}. {item.label}")
+    while True:
+        try:
+            answer = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return None
+        if answer in {"", "0", "q", "c", "quit", "cancel"}:
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(items):
+            return items[int(answer) - 1]
+        print(f"error: choose 1-{len(items)} or 0 to cancel", file=sys.stderr)
+
+
 def run(args: argparse.Namespace, client: Seanime) -> int:
     fzf = shutil.which("fzf")
-    if fzf is None:
-        print("error: fzf not found on PATH", file=sys.stderr)
-        return EXIT_ERROR
 
     try:
         by_folder = entries_by_folder(client)
@@ -115,12 +131,13 @@ def run(args: argparse.Namespace, client: Seanime) -> int:
     print(f"Library: {len(items)} video(s) under {root}")
 
     if not sys.stdin.isatty():
-        print('error: --watch needs an interactive terminal for fzf', file=sys.stderr)
+        print('error: --watch needs an interactive terminal to pick an episode',
+              file=sys.stderr)
         return EXIT_ERROR
     try:
-        item = choose(items, fzf=fzf)
+        item = choose(items, fzf=fzf) if fzf else pick_by_number(items)
     except (OSError, subprocess.SubprocessError) as exc:
-        print(f"error: fzf failed: {exc}", file=sys.stderr)
+        print(f"error: selection failed: {exc}", file=sys.stderr)
         return EXIT_ERROR
     if item is None:
         print("Cancelled: nothing played")

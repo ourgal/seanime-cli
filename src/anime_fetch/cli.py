@@ -100,8 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="process every Releasing series on the AniList Watching list; "
                              "download aired episodes that are neither watched nor on disk")
     parser.add_argument("--watch", action="store_true",
-                        help="list unwatched downloaded episodes with fzf, play the selection "
-                             "through Seanime's own media player")
+                        help="list unwatched downloaded episodes (fzf or a numbered prompt), "
+                             "play the selection through Seanime's own media player")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
     parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")
