@@ -45,7 +45,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import batch, pick, single, watch
+from . import batch, delete, pick, single, watch
 from .batch import (
     batch_targets,
     entry_media_id,
@@ -114,6 +114,7 @@ __all__ = [
     "commit_plan",
     "confirm",
     "count_videos",
+    "delete",
     "describe_media",
     "ensure_planning",
     "entry_media_id",
@@ -155,6 +156,8 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
     parser.add_argument("--watch", action="store_true",
                         help="list unwatched downloaded episodes (fzf or a numbered prompt), "
                              "play the selection through Seanime's own media player")
+    parser.add_argument("--delete-watched", action="store_true",
+                        help="delete local files for episodes already watched (per AniList progress)")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
     parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")
@@ -221,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OK
     if args.watch:
         return watch.run(args, clients[0])
+    if args.delete_watched:
+        return delete.run(args, clients[0])
     if args.all:
         return batch.run_all(args, clients, confirm_fn=confirm)
     return single.run(args, clients, seanime_cls=Seanime, confirm_fn=confirm)
