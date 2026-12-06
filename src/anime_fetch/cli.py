@@ -57,6 +57,7 @@ from .config import (
     EXIT_OK,
     EXIT_SKIP,
     ONGOING_STATUSES,
+    load_config,
 )
 from .media import (
     aired_episode_count,
@@ -133,7 +134,8 @@ __all__ = [
 ]
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParser:
+    cfg = cfg or {}
     parser = argparse.ArgumentParser(
         prog="seanime-cli",
         description="Download a HEVC/AV1 anime release into the Seanime library.",
@@ -150,8 +152,8 @@ def build_parser() -> argparse.ArgumentParser:
                              "play the selection through Seanime's own media player")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
-    parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")
-    parser.add_argument("--base", default=DEFAULT_BASE, help=f"Seanime base URL (default {DEFAULT_BASE})")
+    parser.add_argument("--lib", default=cfg.get("lib", DEFAULT_LIB), help=f"library root (default {DEFAULT_LIB})")
+    parser.add_argument("--base", default=cfg.get("base", DEFAULT_BASE), help=f"Seanime base URL (default {DEFAULT_BASE})")
     parser.add_argument("--pick", type=int, metavar="N", help="pick the Nth AniList search result")
     parser.add_argument("--episodes", type=int, metavar="N",
                         help="target episode count (default: all episodes for a finished series, "
@@ -169,10 +171,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    cfg = load_config()
+    args = build_parser(cfg).parse_args(argv)
 
     providers: list[str] = []
-    for raw in args.provider or [DEFAULT_PROVIDER]:
+    for raw in args.provider or [cfg.get("provider", DEFAULT_PROVIDER)]:
         providers += [p.strip() for p in raw.split(",") if p.strip()]
     providers = list(dict.fromkeys(providers))
     clients = [Seanime(args.base, provider) for provider in providers]

@@ -28,6 +28,19 @@ Then run it whenever you want a new series downloaded:
 uv run seanime-cli
 ```
 
+## Configuration
+
+Per-machine defaults live in `~/.config/seanime-cli/config.toml` (Linux/macOS) or
+`~/AppData/Local/seanime-cli/config.toml` (Windows); a TOML file you create yourself:
+
+```toml
+base = "http://localhost:8080"   # your Seanime server
+lib = "/data/media/Seanime"       # library root
+provider = "jackett"              # default torrent provider
+```
+
+CLI flags (`--base`, `--lib`, `--provider`) override the file. A missing or broken config is ignored with a warning.
+
 ## Usage
 
 ### Download one series
