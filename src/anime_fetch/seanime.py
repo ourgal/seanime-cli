@@ -299,7 +299,7 @@ class Seanime:
             "media": media,
         }
         try:
-            return self._post("/torrent-client/download", body, retries=0, timeout=120)
+            return self._post("/torrent-client/download", body, retries=0, timeout=120, headers={"Origin": self._origin})
         except HttpError as exc:
             if _torrent_already_queued(exc):
                 # The torrent was already in the client; nothing to add and

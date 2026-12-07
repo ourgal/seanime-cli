@@ -321,6 +321,18 @@ def test_download_smart_select() -> None:
     assert payload["media"] is media
 
 
+def test_download_sends_local_origin(monkeypatch) -> None:
+    seen = {}
+
+    def fake_request(method, url, payload=None, **kwargs):
+        seen.update(method=method, url=url, payload=payload, headers=kwargs.get("headers"))
+        return {"data": True}
+
+    monkeypatch.setattr(seanime, "request_json", fake_request)
+    seanime.Seanime().download([{"name": "a"}], "dest", {"id": 1}, [1])
+    assert seen["headers"] == {"Origin": "http://localhost:43211"}
+
+
 def test_download_smart_select_disabled_for_multiple() -> None:
     client = StubSeanime({"/torrent-client/download": {"ok": True}})
     client.download([{"name": "a"}, {"name": "b"}], "dest", {"id": 1}, [1])
