@@ -135,7 +135,8 @@ class Seanime:
         AniList progress itself, so the caller only hands over the file path.
         """
         try:
-            self._post("/playback-manager/play", {"path": filepath}, retries=0, timeout=60)
+            self._post("/playback-manager/play", {"path": filepath}, retries=0, timeout=60,
+                       headers={"Origin": self._origin})
         except HttpError as exc:
             raise SeanimeError(f"could not play {filepath} in Seanime: {exc}") from None
 

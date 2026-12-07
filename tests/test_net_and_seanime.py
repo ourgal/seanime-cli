@@ -236,6 +236,19 @@ def test_play_sends_path_payload() -> None:
     assert payload == {"path": "C:/lib/Show/Show - 01.mkv"}
 
 
+def test_play_sends_local_origin(monkeypatch) -> None:
+    seen = {}
+
+    def fake_request(method, url, payload=None, **kwargs):
+        seen.update(method=method, url=url, payload=payload, headers=kwargs.get("headers"))
+        return {"data": True}
+
+    monkeypatch.setattr(seanime, "request_json", fake_request)
+    seanime.Seanime().play("C:/lib/Show/Show - 01.mkv")
+    assert seen["headers"] == {"Origin": "http://localhost:43211"}
+    assert seen["payload"] == {"path": "C:/lib/Show/Show - 01.mkv"}
+
+
 def test_play_wraps_http_error() -> None:
     client = StubSeanime({"/playback-manager/play": HttpError(400, "bad", "http://x")})
     with pytest.raises(seanime.SeanimeError, match="could not play"):
