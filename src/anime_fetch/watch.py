@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,7 @@ def discover(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[Item]:
     return sorted(items, key=lambda i: (i.label.lower(), i.episode or 0, str(i.path).lower()))
 
 
-def choose(items: list[Item], *, fzf: str = "fzf") -> Item | None:
+def choose(items: Sequence[Any], *, fzf: str = "fzf") -> Any | None:
     """One item through fzf; None means the user cancelled."""
     if shutil.which(fzf) is None:
         raise RuntimeError(f"{fzf} is not on PATH")
@@ -99,7 +100,7 @@ def choose(items: list[Item], *, fzf: str = "fzf") -> Item | None:
     return next((item for item in items if str(item.path) == selected), None)
 
 
-def pick_by_number(items: list[Item]) -> Item | None:
+def pick_by_number(items: Sequence[Any]) -> Any | None:
     """Fallback picker when fzf is not installed: numbered list + one prompt."""
     print("Pick an episode to play (number, 0 to cancel):")
     for index, item in enumerate(items, 1):

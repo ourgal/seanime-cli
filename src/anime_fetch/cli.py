@@ -45,7 +45,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import batch, delete, pick, single, stream, watch
+from . import batch, delete, nakama, pick, single, stream, watch
 from .batch import (
     batch_targets,
     entry_media_id,
@@ -123,6 +123,7 @@ __all__ = [
     "gather",
     "human_size",
     "library_episodes",
+    "nakama",
     "normalize",
     "pick",
     "print_plan",
@@ -159,6 +160,8 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
                              "play the selection through Seanime's own media player")
     parser.add_argument("--delete-watched", action="store_true",
                         help="delete local files for episodes already watched (per AniList progress)")
+    parser.add_argument("--nakama", action="store_true",
+                        help="play a shared library episode from the Nakama host via Seanime")
     parser.add_argument("--stream", action="store_true",
                         help="stream an episode from a torrent without downloading it")
     parser.add_argument("--provider", action="append", metavar="NAME",
@@ -229,6 +232,8 @@ def main(argv: list[str] | None = None) -> int:
         return watch.run(args, clients[0])
     if args.delete_watched:
         return delete.run(args, clients[0])
+    if args.nakama:
+        return nakama.run(args, clients[0], cfg)
     if args.stream:
         return stream.run(args, clients[0])
     if args.all:

@@ -149,6 +149,15 @@ class Seanime:
             return None
         return data["settings"] is None
 
+    def get_settings(self) -> dict[str, Any]:
+        """The server's current settings (same GET sync_settings uses)."""
+        try:
+            data = request_json("GET", self._url("/settings"), headers={"Origin": self._origin})
+        except HttpError as exc:
+            raise SeanimeError(f"could not read Seanime settings: {exc}") from None
+        settings = (data or {}).get("data") or {}
+        return dict(settings) if isinstance(settings, dict) else {}
+
     def sync_settings(self, overrides: dict[str, Any]) -> None:
         """Apply the `[settings]` config section onto the server.
 
@@ -191,6 +200,19 @@ class Seanime:
             )
         except HttpError as exc:
             raise SeanimeError(f"could not sync settings: {exc}") from None
+
+    def nakama_play(self, path: str, media_id: int | None, anidb_episode: str = "") -> None:
+        """Ask Seanime to play a host-shared library file via Nakama.
+
+        The local server proxies the stream from the host and tracks playback,
+        so the caller only hands over the file path.
+        """
+        body = {"path": path, "mediaId": media_id or 0, "anidbEpisode": anidb_episode or ""}
+        try:
+            self._post("/nakama/play", body, retries=0, timeout=60,
+                       headers={"Origin": self._origin})
+        except HttpError as exc:
+            raise SeanimeError(f"could not play {path} via Nakama: {exc}") from None
 
     def play(self, filepath: str) -> None:
         """Ask Seanime to play a local file with its configured media player.

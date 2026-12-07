@@ -204,6 +204,14 @@ uv run seanime-cli --watch
 
 Lists every downloaded episode AniList hasn't marked watched (under the library root), selects one (fzf when installed, otherwise a numbered prompt), and plays it via Seanime. AniList progress advances itself.
 
+### Watch via Nakama (shared host library)
+
+```bash
+uv run seanime-cli --nakama
+```
+
+Lists the files shared by the Nakama host (host URL/password come from the local Seanime server's own `nakama` settings; the config file's `[settings.nakama]` is a fallback), skipping episodes AniList already counts as watched, selects one, and plays it through the local Seanime server's Nakama library sharing. The host must be sharing its library and the local instance must be connected to it.
+
 ### Stream without downloading
 
 ```bash
