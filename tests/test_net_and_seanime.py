@@ -364,15 +364,145 @@ def test_sync_settings_merges_and_patches(monkeypatch) -> None:
     assert payload["library"] == {"autoScan": False, "torrentProvider": "animetosho-new"}
 
 
-def test_sync_settings_unonboarded_server(monkeypatch) -> None:
+def test_sync_settings_onboards_when_settings_missing(monkeypatch) -> None:
+    calls: list = []
+
     def fake(method, url, payload=None, **kwargs):
-        if method == "GET":
-            raise HttpError(500, "windows", "http://x")
-        return {}
+        calls.append((method, url, payload, kwargs.get("headers")))
+        if method == "GET" and url.endswith("/settings"):
+            # Seanime 3.10 returns 500 with runtime.GOOS when the settings
+            # table has no row (it only writes it during onboarding).
+            raise HttpError(500, '{"error":"linux"}', url)
+        if method == "GET" and url.endswith("/status"):
+            return {"data": {"settings": None}}
+        if method == "POST" and url.endswith("/start"):
+            return {"data": {}}
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    overrides = {
+        "library": {"autoScan": True},
+        "torrent": {"defaultTorrentClient": "qbittorrent"},
+    }
+    seanime.Seanime().sync_settings(overrides)
+    assert [call[0] for call in calls] == ["GET", "GET", "POST"]
+    method, url, payload, headers = calls[2]
+    assert method == "POST"
+    assert url.endswith("/start")
+    assert payload == overrides
+    # Onboarding is also a settings write: same-origin only.
+    assert headers == {"Origin": "http://localhost:43211"}
+
+
+def test_sync_settings_does_not_onboard_when_settings_exist(monkeypatch) -> None:
+    calls: list = []
+
+    def fake(method, url, payload=None, **kwargs):
+        calls.append((method, url))
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, "boom", url)
+        if method == "GET" and url.endswith("/status"):
+            return {"data": {"settings": {"library": {"autoScan": True}}}}
+        raise AssertionError(f"unexpected {method} {url}")
 
     monkeypatch.setattr(seanime, "request_json", fake)
     with pytest.raises(seanime.SeanimeError, match="could not sync settings"):
         seanime.Seanime().sync_settings({"library": {}})
+    assert [call[0] for call in calls] == ["GET", "GET"]
+
+
+def test_sync_settings_reports_onboarding_failure(monkeypatch) -> None:
+    def fake(method, url, payload=None, **kwargs):
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, '{"error":"linux"}', url)
+        if method == "GET" and url.endswith("/status"):
+            return {"data": {"settings": None}}
+        raise HttpError(403, "forbidden", url)
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    with pytest.raises(seanime.SeanimeError, match="not onboarded"):
+        seanime.Seanime().sync_settings({"library": {}})
+
+
+def test_sync_settings_does_not_guess_when_status_shape_unknown(monkeypatch) -> None:
+    def fake(method, url, payload=None, **kwargs):
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, "boom", url)
+        if method == "GET" and url.endswith("/status"):
+            return {"data": {}}
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    with pytest.raises(seanime.SeanimeError, match="could not sync settings"):
+        seanime.Seanime().sync_settings({"library": {}})
+
+
+def test_sync_settings_does_not_onboard_when_status_unavailable(monkeypatch) -> None:
+    def fake(method, url, payload=None, **kwargs):
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, '{"error":"boom"}', url)
+        if method == "GET" and url.endswith("/status"):
+            raise HttpError(500, "boom", url)
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    with pytest.raises(seanime.SeanimeError, match="could not sync settings"):
+        seanime.Seanime().sync_settings({"library": {}})
+
+
+def test_sync_settings_onboards_when_status_unavailable_but_error_matches(
+    monkeypatch,
+) -> None:
+    calls: list = []
+
+    def fake(method, url, payload=None, **kwargs):
+        calls.append((method, url, payload))
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, '{"error":"linux"}', url)
+        if method == "GET" and url.endswith("/status"):
+            raise HttpError(500, "boom", url)
+        if method == "POST" and url.endswith("/start"):
+            return {"data": {}}
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    overrides = {"library": {"autoScan": True}}
+    seanime.Seanime().sync_settings(overrides)
+    assert [call[0] for call in calls] == ["GET", "GET", "POST"]
+    assert calls[2][1].endswith("/start")
+    assert calls[2][2] == overrides
+
+
+def test_sync_settings_accepts_bare_os_error_body(monkeypatch) -> None:
+    calls: list = []
+
+    def fake(method, url, payload=None, **kwargs):
+        calls.append((method, url, payload))
+        if method == "GET" and url.endswith("/settings"):
+            raise HttpError(500, "windows", url)
+        if method == "GET" and url.endswith("/status"):
+            raise HttpError(500, "boom", url)
+        if method == "POST" and url.endswith("/start"):
+            return {"data": {}}
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    overrides = {"library": {}}
+    seanime.Seanime().sync_settings(overrides)
+    assert [call[0] for call in calls] == ["GET", "GET", "POST"]
+    assert calls[2][1].endswith("/start")
+    assert calls[2][2] == overrides
+
+
+def test_sync_settings_reports_patch_failure(monkeypatch) -> None:
+    def fake(method, url, payload=None, **kwargs):
+        if method == "GET":
+            return {"data": {"library": {"autoScan": True}}}
+        raise HttpError(500, "boom", url)
+
+    monkeypatch.setattr(seanime, "request_json", fake)
+    with pytest.raises(seanime.SeanimeError, match="could not sync settings"):
+        seanime.Seanime().sync_settings({"library": {"autoScan": False}})
 
 
 def test_sync_settings_empty_is_noop(monkeypatch) -> None:

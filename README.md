@@ -170,7 +170,10 @@ hostEnablePortForwarding = false
 That's every setting group Seanime's settings page offers. Keys you omit keep the
 server's current value; run `--configure` after editing to apply.
 
-A sync failure (server down, not onboarded) is a warning; the CLI keeps running.
+If the server has no settings row yet (never onboarded), `--configure` creates
+it from the config through Seanime's onboarding endpoint, and a normal run does
+the same before doing anything else. A sync failure (server down) is a warning;
+the CLI keeps running.
 
 Run `seanime-cli --configure` to set Seanime's server settings from the config
 file's `[settings]` section (config is the source of truth). Every normal run

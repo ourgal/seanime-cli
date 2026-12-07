@@ -10,6 +10,12 @@ from .net import HttpError, request_json
 DEFAULT_BASE = "http://localhost:43211"
 DEFAULT_PROVIDER = "animetosho-new"
 
+# Seanime reports a missing settings row as runtime.GOOS. Accept the platforms
+# it builds for so a remote server's message still matches.
+_MISSING_SETTINGS_ERRORS = frozenset(
+    {"android", "darwin", "freebsd", "linux", "netbsd", "openbsd", "windows"}
+)
+
 
 def _torrent_already_queued(exc: HttpError) -> bool:
     """Whether Seanime is hiding a harmless "torrent already added" conflict.
@@ -111,20 +117,78 @@ class Seanime:
         except HttpError as exc:
             raise SeanimeError(f"library scan failed: {exc}") from None
 
+    def _missing_settings_error(self, exc: HttpError) -> bool:
+        """Whether the GET /settings 500 is Seanime's 'no settings row' error.
+
+        Seanime 3.10 returns runtime.GOOS as the error when its settings table
+        is empty (it only writes the row during onboarding). The response is
+        normally ``{"error": "<goos>"}``; older builds returned the bare
+        string. /status is authoritative when available, so this is only the
+        fallback for servers that don't expose it.
+        """
+        payload = exc.as_json()
+        if isinstance(payload, dict):
+            error = payload.get("error")
+        else:
+            error = exc.body.strip()
+        return isinstance(error, str) and error in _MISSING_SETTINGS_ERRORS
+
+    def _server_settings_missing(self) -> bool | None:
+        """Whether the server reports that it has no settings row.
+
+        Returns None when /status is unavailable or has a shape that doesn't
+        say, so the caller can fall back to the error signature instead of
+        guessing.
+        """
+        try:
+            status = request_json("GET", self._url("/status"), timeout=30)
+        except HttpError:
+            return None
+        data = (status or {}).get("data") or {}
+        if "settings" not in data:
+            return None
+        return data["settings"] is None
+
     def sync_settings(self, overrides: dict[str, Any]) -> None:
         """Apply the `[settings]` config section onto the server.
 
         Merged over the server's current settings so untouched categories
         survive the full-body PATCH. The server only accepts same-origin
         requests for the settings save, hence the Origin header.
+
+        A server that was never onboarded has no settings row: GET /settings
+        500s and /status reports no settings. The config is then the only
+        source of truth, so it is applied through the onboarding endpoint
+        (POST /api/v1/start), which creates the row.
         """
         if not overrides:
             return
         try:
-            current = request_json("GET", self._url("/settings"), headers={"Origin": self._origin})
-            merged = _deep_merge(dict(current.get("data") or {}), overrides)
-            request_json("PATCH", self._url("/settings"), merged,
-                         headers={"Origin": self._origin})
+            current = request_json(
+                "GET", self._url("/settings"), headers={"Origin": self._origin}
+            )
+        except HttpError as exc:
+            missing = self._server_settings_missing()
+            if missing is False or (
+                missing is None and not self._missing_settings_error(exc)
+            ):
+                raise SeanimeError(f"could not sync settings: {exc}") from None
+            try:
+                self._post("/start", overrides, headers={"Origin": self._origin})
+            except HttpError as start_exc:
+                raise SeanimeError(
+                    "could not initialize Seanime settings (server is not onboarded): "
+                    f"{start_exc}"
+                ) from None
+            return
+        merged = _deep_merge(dict(current.get("data") or {}), overrides)
+        try:
+            request_json(
+                "PATCH",
+                self._url("/settings"),
+                merged,
+                headers={"Origin": self._origin},
+            )
         except HttpError as exc:
             raise SeanimeError(f"could not sync settings: {exc}") from None
 
