@@ -1,4 +1,4 @@
-"""Tests for the py-spy profiling scenario script."""
+"""Tests for the cProfile + pstats profiling scenario script."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PROFILE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "profile.py"
+PROFILE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "profile_workload.py"
 
 
 def test_profile_script_runs_cleanly() -> None:
@@ -24,15 +24,18 @@ def test_profile_script_runs_cleanly() -> None:
     assert "Candidates" in result.stdout
 
 
-def test_profile_script_handles_missing_output_flag() -> None:
-    """--output is accepted (py-spy passes it) but ignored by the script."""
+def test_profile_prints_cumulative_stats() -> None:
+    """The workload must emit a pstats table sorted by cumulative time."""
     result = subprocess.run(
-        [sys.executable, str(PROFILE_SCRIPT), "--duration", "0.1", "--output", "/tmp/x.svg"],
+        [sys.executable, str(PROFILE_SCRIPT), "--duration", "0.1"],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert result.returncode == 0
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "function calls" in result.stdout
+    assert "Ordered by: cumulative time" in result.stdout
+    assert "cumtime" in result.stdout
 
 
 def test_profile_workload_exercises_hot_paths() -> None:

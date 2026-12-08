@@ -22,7 +22,6 @@ package = true
 dev = [
     "pytest>=8",
     "pytest-cov>=5",
-    "py-spy>=0.4",
     "ruff>=0.17.6",
     "ty>=1.1.0",
 ]

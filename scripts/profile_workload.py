@@ -1,17 +1,18 @@
-"""Profile the CLI's pure-Python hot paths with py-spy.
+"""Profile the CLI's pure-Python hot paths with cProfile + pstats.
 
 Exercises the CPU-bound code that runs without a Seanime server: file discovery,
 episode parsing, codec filtering, candidate construction, and plan selection.
-Run ``make profile`` to record a flamegraph.
+Run ``make profile`` to print the top functions by cumulative time.
 
 Usage:
-    uv run python scripts/profile.py [--duration 5] [--output profile.svg]
+    uv run python scripts/profile_workload.py [--duration 5]
 """
 
 from __future__ import annotations
 
 import argparse
-import os
+import cProfile
+import pstats
 import random
 import sys
 import tempfile
@@ -148,13 +149,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Profile seanime-cli hot paths")
     parser.add_argument("--duration", type=float, default=5.0,
                         help="seconds to run the workload (default 5)")
-    parser.add_argument("--output", default="",
-                        help="output path (used by py-spy record, ignored here)")
     args = parser.parse_args()
-    pid_file = os.environ.get("PROFILE_PID_FILE")
-    if pid_file:
-        Path(pid_file).write_text(str(os.getpid()))
+    profiler = cProfile.Profile()
+    profiler.enable()
     run(args.duration)
+    profiler.disable()
+    pstats.Stats(profiler).strip_dirs().sort_stats("cumulative").print_stats(20)
     return 0
 
 

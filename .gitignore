@@ -5,5 +5,3 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
-profile.svg
-profile.pid
