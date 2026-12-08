@@ -64,7 +64,7 @@ def codec_of(name: str, *, any_codec: bool = False) -> str | None:
 
 def acceptable_release(name: str, *, any_codec: bool = False) -> bool:
     """True when the name is a 1080p HEVC/AV1 release (any codec: also H.264)."""
-    return codec_of(name, any_codec=any_codec) is not None and not _RES_BAD.search(name)
+    return bool(not _RES_BAD.search(name) and codec_of(name, any_codec=any_codec))
 
 
 def episode_of(text: str) -> int | None:
@@ -249,11 +249,17 @@ def choose(candidates: list[Candidate], total: int, *, wanted: set[int] | None =
     out-of-range files when the candidates were built.
     """
     target = set(range(1, total + 1)) if wanted is None else set(wanted)
-    pool = [cand for cand in candidates if cand.episodes & target and fill_usable(cand)]
-    if not pool:
+    # The greedy loop revisits every candidate once per episode; cache the
+    # regex-derived tier and target-covered episodes here instead.
+    ranked: list[tuple[Candidate, set[int], int]] = []
+    for cand in candidates:
+        covered = cand.episodes & target
+        if covered and fill_usable(cand):
+            ranked.append((cand, covered, cand.tier))
+    if not ranked:
         return None
     for episode in target:
-        if not any(episode in cand.episodes for cand in pool):
+        if not any(episode in covered for _, covered, _ in ranked):
             return None
 
     remaining = set(target)
@@ -261,12 +267,12 @@ def choose(candidates: list[Candidate], total: int, *, wanted: set[int] | None =
     while remaining:
         best: Candidate | None = None
         best_key: tuple | None = None
-        for cand in pool:
-            fresh = cand.episodes & remaining
+        for cand, covered, tier in ranked:
+            fresh = covered & remaining
             if not fresh:
                 continue
-            overlap = len(cand.episodes & (target - remaining))
-            key = (cand.tier, 1 if overlap else 0, -len(fresh), -cand.seeders, -cand.size)
+            overlap = len(covered) - len(fresh)
+            key = (tier, 1 if overlap else 0, -len(fresh), -cand.seeders, -cand.size)
             if best_key is None or key < best_key:
                 best_key, best = key, cand
         assert best is not None
