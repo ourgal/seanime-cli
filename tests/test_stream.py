@@ -28,6 +28,12 @@ def test_available_episodes_ongoing() -> None:
     assert stream.available_episodes(media, watched=2) == [3, 4, 5]
 
 
+def test_available_episodes_aired_count_caps_planned_total() -> None:
+    media = {"episodes": 12, "nextAiringEpisode": {"episode": 11}}
+    assert stream.available_episodes(media, watched=10) == []
+    assert stream.available_episodes(media, watched=9) == [10]
+
+
 def test_available_episodes_unknown_falls_back() -> None:
     assert stream.available_episodes({}, watched=4) == [5]
 
@@ -122,6 +128,25 @@ def test_list_caught_up_series_skipped() -> None:
 
     assert [i.label for i in items] == ["Show"]
     assert [i.episode for i in items] == [3]
+
+
+def test_list_series_excludes_caught_up_to_airing() -> None:
+    client = MagicMock()
+    client.anilist_collection.return_value = {
+        "lists": [{
+            "status": "CURRENT",
+            "entries": [
+                {"mediaId": 1, "media": {"title": {"romaji": "CaughtUp"}, "id": 1,
+                 "episodes": 12, "nextAiringEpisode": {"episode": 11}},
+                 "listData": {"progress": 10}},
+                {"mediaId": 2, "media": {"title": {"romaji": "NextUp"}, "id": 2,
+                 "episodes": 12, "nextAiringEpisode": {"episode": 11}},
+                 "listData": {"progress": 9}},
+            ],
+        }],
+    }
+
+    assert [i.label for i in stream.list_series(client)] == ["NextUp"]
 
 
 def test_list_series_sorted_by_newest_update() -> None:

@@ -52,9 +52,10 @@ def available_episodes(media: dict[str, Any], watched: int) -> list[int]:
     count from ``nextAiringEpisode``. When neither is known, fall back to the
     next unwatched episode alone so the list is never empty.
     """
-    total = media.get("episodes")
+    # AniList's episodes is the planned total; aired count is the real ceiling.
+    total = aired_episode_count(media)
     if not isinstance(total, int) or total <= 0:
-        total = aired_episode_count(media)
+        total = media.get("episodes")
     if not isinstance(total, int) or total <= 0:
         return [watched + 1]
     return list(range(watched + 1, total + 1))
