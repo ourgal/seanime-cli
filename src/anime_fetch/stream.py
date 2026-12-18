@@ -1,15 +1,11 @@
 """Stream an anime episode from a torrent without downloading it.
 
 `--stream` works like `--watch` but for streaming: it scans the AniList
-Watching collection and lists each series' unwatched episodes (fast, no
-torrent search). After the user picks a series and episode, it searches
-torrents for that episode, lists every streamable release, lets the user
-pick one, and opens the stream URL in the default browser. Seanime tracks
-playback and advances AniList progress itself.
+Watching collection and lists each series' unwatched episodes. After the
+user picks an episode, Seanime auto-selects a torrent, opens its configured
+media player, and tracks playback and AniList progress itself.
 
-With a title argument, only that series is scanned. The torrent search is
-deferred until a series and episode are chosen, so `--stream` returns the
-episode list quickly instead of searching every Watching series upfront.
+With a title argument, only that series is scanned.
 """
 
 from __future__ import annotations
@@ -18,7 +14,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import webbrowser
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,26 +21,18 @@ from .batch import entry_media_id, entry_progress
 from .config import EXIT_ERROR, EXIT_OK, EXIT_SKIP
 from .media import aired_episode_count, base_title
 from .net import HttpError
-from .pick import acceptable_release
 from .resolve import Ambiguous, resolve_media
 from .seanime import Seanime, SeanimeError
 
 
 @dataclass
 class StreamItem:
-    """One unwatched episode of a Watching series, listed before any search."""
+    """One unwatched episode of a Watching series."""
 
     label: str
     media: dict[str, Any]
     episode: int
     title: str
-
-
-@dataclass
-class TorrentItem:
-    label: str
-    torrent: dict[str, Any]
-    episode: int | None
 
 
 def available_episodes(media: dict[str, Any], watched: int) -> list[int]:
@@ -86,8 +73,8 @@ def list_episodes(
 ) -> list[StreamItem]:
     """Unwatched episodes across Watching series (or one title), fast.
 
-    Reads only the AniList collection; no torrent search is performed. When
-    *episodes* is given, only that episode number is offered.
+    Reads only the AniList collection; the server picks the torrent later.
+    When *episodes* is given, only that episode number is offered.
     """
     if query:
         try:
@@ -135,34 +122,6 @@ def list_episodes(
     return sorted(items, key=lambda i: (i.label.lower(), i.episode))
 
 
-def search_episode(client: Seanime, item: StreamItem) -> list[TorrentItem]:
-    """Search torrents for one episode and keep acceptable HEVC/AV1 releases.
-
-    This is the only torrent search in the flow, deferred until the user has
-    picked a series and episode.
-    """
-    found: dict[str, dict[str, Any]] = {}
-    try:
-        torrents = client.search_torrents(
-            item.media, item.title, batch=False, episode=item.episode,
-        )
-    except (SeanimeError, HttpError) as exc:
-        print(f"error: torrent search failed: {exc}", file=sys.stderr)
-        return []
-    for torrent in torrents:
-        name = torrent.get("name") or ""
-        if not acceptable_release(name):
-            continue
-        key = (torrent.get("infoHash") or name).lower()
-        found.setdefault(key, torrent)
-    releases: list[TorrentItem] = []
-    for torrent in found.values():
-        name = torrent.get("name") or ""
-        label = f"{item.title} - E{item.episode:02d} - {name[:50]}"
-        releases.append(TorrentItem(label, torrent, item.episode))
-    return sorted(releases, key=lambda i: i.label.lower())
-
-
 def choose(items: list[Any], *, fzf: str = "fzf", key: str = "label") -> Any | None:
     """Pick one item via fzf; None means cancelled."""
     if shutil.which(fzf) is None:
@@ -191,11 +150,6 @@ def pick_by_number(items: list[Any], prompt: str, *, key: str = "label") -> Any 
         if answer.isdigit() and 1 <= int(answer) <= len(items):
             return items[int(answer) - 1]
         print(f"error: choose 1-{len(items)} or 0 to cancel", file=sys.stderr)
-
-
-def open_stream(url: str) -> None:
-    """Open the stream URL in the default browser."""
-    webbrowser.open(url)
 
 
 def _select(items: list[Any], prompt: str, *, key: str = "label") -> Any | None:
@@ -232,30 +186,12 @@ def run(args: argparse.Namespace, client: Seanime) -> int:
         print("Cancelled: nothing streamed")
         return EXIT_SKIP
 
-    print(f"Searching: {item.label}")
-    releases = search_episode(client, item)
-    if not releases:
-        print("Stream   : no acceptable HEVC/AV1 release found")
-        return EXIT_SKIP
-
-    print(f"Stream   : {len(releases)} release(s) found")
-    for release in releases:
-        print(f"  {release.label}")
-
-    release = _select(releases, "Pick a release to stream (number, 0 to cancel):")
-    if release is None:
-        print("Cancelled: nothing streamed")
-        return EXIT_SKIP
-
-    print(f"Streaming: {release.label}")
+    print(f"Streaming: {item.label}")
     try:
-        result = client.stream(release.torrent)
+        client.stream(item.media["id"], item.episode)
     except (SeanimeError, HttpError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
 
-    url = result.get("streamUrl", "")
-    print(f"URL      : {url}")
-    open_stream(url)
     print("Watched  : Seanime is streaming it; progress is tracked there")
     return EXIT_OK

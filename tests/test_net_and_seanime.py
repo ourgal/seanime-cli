@@ -269,6 +269,27 @@ def test_scan_library_wraps_http_error() -> None:
         client.scan_library()
 
 
+def test_stream_starts_auto_select_playback() -> None:
+    client = StubSeanime({"/torrentstream/start": {"data": True}})
+
+    client.stream(7, 3)
+
+    path, payload = client.calls[0]
+    assert path == "/torrentstream/start"
+    assert payload == {
+        "mediaId": 7,
+        "episodeNumber": 3,
+        "autoSelect": True,
+        "playbackType": "default",
+    }
+
+
+def test_stream_wraps_http_error() -> None:
+    client = StubSeanime({"/torrentstream/start": HttpError(500, "boom", "http://x")})
+    with pytest.raises(seanime.SeanimeError, match="could not stream episode"):
+        client.stream(7, 3)
+
+
 def test_search_torrents_body() -> None:
     client = StubSeanime({"/torrent/search": {"data": {"torrents": [{"name": "x"}]}}})
     media = {"id": 1}
