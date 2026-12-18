@@ -34,6 +34,15 @@ class StreamItem:
     media: dict[str, Any]
     episode: int
     title: str
+    updated: int = 0
+
+
+def _updated_at(entry: dict[str, Any] | None) -> int:
+    """AniList entry update time (epoch seconds); 0 when absent."""
+    if not isinstance(entry, dict):
+        return 0
+    value = entry.get("updatedAt")
+    return value if isinstance(value, int) and value > 0 else 0
 
 
 def available_episodes(media: dict[str, Any], watched: int) -> list[int]:
@@ -51,12 +60,14 @@ def available_episodes(media: dict[str, Any], watched: int) -> list[int]:
     return list(range(watched + 1, total + 1))
 
 
-def _series_item(media: dict[str, Any], title: str, watched: int) -> StreamItem | None:
+def _series_item(
+    media: dict[str, Any], title: str, watched: int, updated: int
+) -> StreamItem | None:
     """One item per series, pointing at its lowest unwatched episode."""
     numbers = available_episodes(media, watched)
     if not numbers:
         return None
-    return StreamItem(title, media, min(numbers), title)
+    return StreamItem(title, media, min(numbers), title, updated)
 
 
 def list_series(client: Seanime, query: str | None = None) -> list[StreamItem]:
@@ -73,6 +84,7 @@ def list_series(client: Seanime, query: str | None = None) -> list[StreamItem]:
         romaji = (media.get("title") or {}).get("romaji") or query
         print(f"AniList  : {romaji}")
         watched = 0
+        entry: dict[str, Any] | None = None
         try:
             anilist = client.anilist_collection()
             entry = Seanime.find_entry(anilist, media["id"])
@@ -82,7 +94,7 @@ def list_series(client: Seanime, query: str | None = None) -> list[StreamItem]:
             pass
         if watched:
             print(f"Progress : {watched} episode(s) already watched")
-        item = _series_item(media, base_title(query), watched)
+        item = _series_item(media, base_title(query), watched, _updated_at(entry))
         return [item] if item is not None else []
 
     try:
@@ -107,10 +119,11 @@ def list_series(client: Seanime, query: str | None = None) -> list[StreamItem]:
                 continue
             seen.add(mid)
             title = (media.get("title") or {}).get("romaji") or str(mid)
-            item = _series_item(media, base_title(title), entry_progress(entry))
+            item = _series_item(media, base_title(title), entry_progress(entry),
+                                _updated_at(entry))
             if item is not None:
                 items.append(item)
-    return sorted(items, key=lambda i: i.label.lower())
+    return sorted(items, key=lambda i: (-i.updated, i.label.lower()))
 
 
 def choose(items: list[Any], *, fzf: str = "fzf", key: str = "label") -> Any | None:

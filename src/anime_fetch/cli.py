@@ -156,15 +156,15 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
                         help="process every Releasing series on the AniList Watching list; "
                              "download aired episodes that are neither watched nor on disk")
     parser.add_argument("--watch", action="store_true",
-                        help="list unwatched downloaded episodes (fzf or a numbered prompt), "
+                        help="list unwatched downloaded episodes newest first (fzf or a numbered prompt), "
                              "play the selection through Seanime's own media player")
     parser.add_argument("--delete-watched", action="store_true",
                         help="delete local files for episodes already watched (per AniList progress)")
     parser.add_argument("--nakama", action="store_true",
                         help="play a shared library episode from the Nakama host via Seanime")
     parser.add_argument("--stream", action="store_true",
-                        help="pick a Watching series and stream its lowest unwatched episode "
-                             "from a torrent without downloading it")
+                        help="pick a Watching series (most recently updated first) and stream "
+                             "its lowest unwatched episode from a torrent without downloading it")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
     parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")

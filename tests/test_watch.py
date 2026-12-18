@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 from pathlib import Path
 
@@ -62,6 +63,21 @@ def test_discover_filters_watched_episodes(tmp_path: Path) -> None:
     items = watch.discover(tmp_path, by_folder)
 
     assert [item.episode for item in items] == [3]
+
+
+def test_discover_sorts_newest_episode_first(tmp_path: Path) -> None:
+    folder = tmp_path / "Show"
+    folder.mkdir()
+    first = folder / "[G] Show - 01.mkv"
+    second = folder / "[G] Show - 02.mkv"
+    first.write_bytes(b"x")
+    second.write_bytes(b"x")
+    os.utime(first, (1000, 1000))
+    os.utime(second, (2000, 2000))
+
+    items = watch.discover(tmp_path, {folder.resolve(): {"title": "Show"}})
+
+    assert [item.episode for item in items] == [2, 1]
 
 
 def test_choose_parses_fzf_selection(monkeypatch, tmp_path: Path) -> None:

@@ -10,8 +10,8 @@ The CLI never touches torrents or AniList itself; it calls the local Seanime ser
 - **Codec-aware selection**: accepts only HEVC/x265 or AV1 1080p releases. Prefers a complete Judas-style season batch, then DKB/EMBER/ASW-style x265 groups, then AV1.
 - **No gaps, no H.264 seasons**: if some episodes have no acceptable release, one retry searches any 1080p codec and fills only the uncovered episodes — as singles. An H.264 season pack is never downloaded, and an episode with no release at all means nothing is downloaded.
 - **Clipboard input**: run with no title and the query comes from your clipboard (title, or an AniList/MAL link).
-- **Keep-watching mode** (`--watch`): lists downloaded-but-unwatched episodes (fzf when installed, otherwise a numbered prompt) and plays the selection through Seanime's own media player — AniList progress advances itself.
-- **Torrent streaming** (`--stream`): lists your Watching series, streams the lowest unwatched episode of the one you pick, and lets Seanime auto-select a torrent and open its media player — AniList progress advances itself.
+- **Keep-watching mode** (`--watch`): lists downloaded-but-unwatched episodes newest first (fzf when installed, otherwise a numbered prompt) and plays the selection through Seanime's own media player — AniList progress advances itself.
+- **Torrent streaming** (`--stream`): lists your Watching series most-recently-updated first, streams the lowest unwatched episode of the one you pick, and lets Seanime auto-select a torrent and open its media player — AniList progress advances itself.
 - **Batch sync** (`--all`): processes every Releasing series on your AniList Watching list in one pass, downloading only episodes that are neither watched nor already on disk.
 - **Library scan** (`--scan`): tells Seanime to rescan its library folders so files added outside the downloader get registered server-side.
 - **Zero dependencies**: stdlib only; `uv`, `pytest` (dev) and `fzf` (for `--watch`) are the only requirements.
@@ -202,7 +202,7 @@ The query is resolved on AniList through Seanime's token + cache. If the match i
 uv run seanime-cli --watch
 ```
 
-Lists every downloaded episode AniList hasn't marked watched (under the library root), selects one (fzf when installed, otherwise a numbered prompt), and plays it via Seanime. AniList progress advances itself.
+Lists every downloaded episode AniList hasn't marked watched (under the library root), newest episode first, selects one (fzf when installed, otherwise a numbered prompt), and plays it via Seanime. AniList progress advances itself.
 
 ### Watch via Nakama (shared host library)
 
@@ -222,7 +222,7 @@ uv run seanime-cli --stream
 uv run seanime-cli --stream "Mushoku Tensei III"
 ```
 
-`--stream` works like `--watch` but streams from a torrent instead of playing a local file. It scans the AniList Watching collection and lists each series with unwatched episodes. After you pick a series, its lowest unwatched episode is selected automatically; Seanime auto-selects a torrent, starts the stream, opens its configured media player, and tracks progress itself — no second release picker in the CLI. `--episodes` is ignored here: the lowest unwatched episode always wins.
+`--stream` works like `--watch` but streams from a torrent instead of playing a local file. It scans the AniList Watching collection and lists each series with unwatched episodes, most recently updated first. After you pick a series, its lowest unwatched episode is selected automatically; Seanime auto-selects a torrent, starts the stream, opens its configured media player, and tracks progress itself — no second release picker in the CLI. `--episodes` is ignored here: the lowest unwatched episode always wins.
 
 ### Sync your whole backlog
 
@@ -252,8 +252,8 @@ Ask Seanime to rescan its configured library folders (files added outside the do
 | --- | --- |
 | `--scan` | Rescan Seanime's library folders, then exit |
 | `--all` | Process every Releasing series on the AniList Watching list |
-| `--watch` | Pick an unwatched downloaded episode with fzf and play it |
-| `--stream` | Pick a Watching series and stream its lowest unwatched episode via Seanime's auto-selected torrent |
+| `--watch` | Pick an unwatched downloaded episode with fzf (newest first) and play it |
+| `--stream` | Pick a Watching series (most recently updated first) and stream its lowest unwatched episode via Seanime's auto-selected torrent |
 | `--provider NAME` | Torrent provider (repeatable or comma separated; default `animetosho-new`) |
 | `--lib PATH` | Library root (default `~/Videos/Seanime`) |
 | `--base URL` | Seanime base URL (default `http://localhost:43211`) |

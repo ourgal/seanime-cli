@@ -124,6 +124,25 @@ def test_list_caught_up_series_skipped() -> None:
     assert [i.episode for i in items] == [3]
 
 
+def test_list_series_sorted_by_newest_update() -> None:
+    client = MagicMock()
+    client.anilist_collection.return_value = {
+        "lists": [{
+            "status": "CURRENT",
+            "entries": [
+                {"mediaId": 1, "media": {"title": {"romaji": "Old"}, "id": 1,
+                 "episodes": 5}, "listData": {"progress": 0}, "updatedAt": 100},
+                {"mediaId": 2, "media": {"title": {"romaji": "New"}, "id": 2,
+                 "episodes": 5}, "listData": {"progress": 0}, "updatedAt": 300},
+                {"mediaId": 3, "media": {"title": {"romaji": "Mid"}, "id": 3,
+                 "episodes": 5}, "listData": {"progress": 0}, "updatedAt": 200},
+            ],
+        }],
+    }
+
+    assert [i.label for i in stream.list_series(client)] == ["New", "Mid", "Old"]
+
+
 def test_list_no_watching() -> None:
     client = MagicMock()
     client.anilist_collection.return_value = {"lists": []}

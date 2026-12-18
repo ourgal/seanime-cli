@@ -33,6 +33,7 @@ class Item:
     media_id: int | None
     episode: int | None
     total: int | None
+    updated: float = 0
 
 
 def entries_by_folder(client: Seanime) -> dict[Path, dict[str, Any]]:
@@ -83,8 +84,13 @@ def discover(root: Path, by_folder: dict[Path, dict[str, Any]]) -> list[Item]:
                 continue
             title = info.get("title") or resolved_dir.name
             label = f"{title} - E{number:02d}" if number else f"{title} - {name}"
-            items.append(Item(label, path, info.get("media_id"), number, info.get("total")))
-    return sorted(items, key=lambda i: (i.label.lower(), i.episode or 0, str(i.path).lower()))
+            try:
+                updated = path.stat().st_mtime
+            except OSError:
+                updated = 0
+            items.append(Item(label, path, info.get("media_id"), number, info.get("total"), updated))
+    return sorted(items, key=lambda i: (-i.updated, i.label.lower(), i.episode or 0,
+                                        str(i.path).lower()))
 
 
 def choose(items: Sequence[Any], *, fzf: str = "fzf") -> Any | None:
