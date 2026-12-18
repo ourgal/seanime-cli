@@ -163,7 +163,8 @@ def build_parser(cfg: dict[str, object] | None = None) -> argparse.ArgumentParse
     parser.add_argument("--nakama", action="store_true",
                         help="play a shared library episode from the Nakama host via Seanime")
     parser.add_argument("--stream", action="store_true",
-                        help="stream an episode from a torrent without downloading it")
+                        help="pick a Watching series and stream its lowest unwatched episode "
+                             "from a torrent without downloading it")
     parser.add_argument("--provider", action="append", metavar="NAME",
                         help=f"torrent provider (repeatable or comma separated); default {DEFAULT_PROVIDER}")
     parser.add_argument("--lib", default=DEFAULT_LIB, help=f"library root (default {DEFAULT_LIB})")

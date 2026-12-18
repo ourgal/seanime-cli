@@ -1,9 +1,10 @@
-"""Stream an anime episode from a torrent without downloading it.
+"""Stream the next unwatched episode of a series from a torrent.
 
 `--stream` works like `--watch` but for streaming: it scans the AniList
-Watching collection and lists each series' unwatched episodes. After the
-user picks an episode, Seanime auto-selects a torrent, opens its configured
-media player, and tracks playback and AniList progress itself.
+Watching collection and lists each series that still has unwatched episodes.
+After the user picks a series, its lowest unwatched episode is selected
+automatically; Seanime auto-selects a torrent, opens its configured media
+player, and tracks playback and AniList progress itself.
 
 With a title argument, only that series is scanned.
 """
@@ -27,7 +28,7 @@ from .seanime import Seanime, SeanimeError
 
 @dataclass
 class StreamItem:
-    """One unwatched episode of a Watching series."""
+    """A Watching series and the next episode to stream."""
 
     label: str
     media: dict[str, Any]
@@ -50,31 +51,18 @@ def available_episodes(media: dict[str, Any], watched: int) -> list[int]:
     return list(range(watched + 1, total + 1))
 
 
-def _episodes_for(
-    media: dict[str, Any],
-    title: str,
-    watched: int,
-    episodes: int | None,
-) -> list[StreamItem]:
-    """One StreamItem per available episode of a series."""
-    numbers = [episodes] if episodes is not None else available_episodes(media, watched)
-    return [
-        StreamItem(f"{title} - E{num:02d}", media, num, title)
-        for num in numbers
-        if num > watched
-    ]
+def _series_item(media: dict[str, Any], title: str, watched: int) -> StreamItem | None:
+    """One item per series, pointing at its lowest unwatched episode."""
+    numbers = available_episodes(media, watched)
+    if not numbers:
+        return None
+    return StreamItem(title, media, min(numbers), title)
 
 
-def list_episodes(
-    client: Seanime,
-    query: str | None = None,
-    *,
-    episodes: int | None = None,
-) -> list[StreamItem]:
-    """Unwatched episodes across Watching series (or one title), fast.
+def list_series(client: Seanime, query: str | None = None) -> list[StreamItem]:
+    """Watching series (or one title) with their next unwatched episode.
 
     Reads only the AniList collection; the server picks the torrent later.
-    When *episodes* is given, only that episode number is offered.
     """
     if query:
         try:
@@ -94,7 +82,8 @@ def list_episodes(
             pass
         if watched:
             print(f"Progress : {watched} episode(s) already watched")
-        return _episodes_for(media, base_title(query), watched, episodes)
+        item = _series_item(media, base_title(query), watched)
+        return [item] if item is not None else []
 
     try:
         anilist = client.anilist_collection()
@@ -118,8 +107,10 @@ def list_episodes(
                 continue
             seen.add(mid)
             title = (media.get("title") or {}).get("romaji") or str(mid)
-            items.extend(_episodes_for(media, base_title(title), entry_progress(entry), episodes))
-    return sorted(items, key=lambda i: (i.label.lower(), i.episode))
+            item = _series_item(media, base_title(title), entry_progress(entry))
+            if item is not None:
+                items.append(item)
+    return sorted(items, key=lambda i: i.label.lower())
 
 
 def choose(items: list[Any], *, fzf: str = "fzf", key: str = "label") -> Any | None:
@@ -168,25 +159,25 @@ def _select(items: list[Any], prompt: str, *, key: str = "label") -> Any | None:
 def run(args: argparse.Namespace, client: Seanime) -> int:
     query = " ".join(args.query).strip()
     if not query:
-        print("Streaming: scanning AniList Watching list for unwatched episodes")
+        print("Streaming: scanning AniList Watching list for series to stream")
     else:
         print(f"Streaming: searching {query}")
 
-    items = list_episodes(client, query or None, episodes=args.episodes)
+    items = list_series(client, query or None)
     if not items:
-        print("Stream   : no unwatched episode found")
+        print("Stream   : no series with unwatched episodes found")
         return EXIT_SKIP
 
-    print(f"Stream   : {len(items)} unwatched episode(s) found")
+    print(f"Stream   : {len(items)} series with unwatched episodes found")
     for item in items:
         print(f"  {item.label}")
 
-    item = _select(items, "Pick an episode to stream (number, 0 to cancel):")
+    item = _select(items, "Pick a series to stream (number, 0 to cancel):")
     if item is None:
         print("Cancelled: nothing streamed")
         return EXIT_SKIP
 
-    print(f"Streaming: {item.label}")
+    print(f"Streaming: {item.title} - E{item.episode:02d}")
     try:
         client.stream(item.media["id"], item.episode)
     except (SeanimeError, HttpError) as exc:

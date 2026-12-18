@@ -36,7 +36,8 @@ def test_available_episodes_empty_when_caught_up() -> None:
     assert stream.available_episodes({"episodes": 5}, watched=5) == []
 
 
-# --------------------------------------------------------------- list_episodes
+# ---------------------------------------------------------------- list_series
+
 
 def test_list_single_title() -> None:
     client = MagicMock()
@@ -45,14 +46,14 @@ def test_list_single_title() -> None:
     }]
     client.anilist_collection.return_value = {"lists": []}
 
-    items = stream.list_episodes(client, "Show")
+    items = stream.list_series(client, "Show")
 
     assert len(items) == 1
-    assert items[0].label.startswith("Show")
+    assert items[0].label == "Show"
     assert items[0].episode == 1
 
 
-def test_list_single_title_filters_watched() -> None:
+def test_list_single_title_picks_lowest_unwatched() -> None:
     client = MagicMock()
     client.search_anime.return_value = [{
         "id": 7, "title": {"romaji": "Show"}, "format": "TV", "episodes": 5,
@@ -61,9 +62,9 @@ def test_list_single_title_filters_watched() -> None:
         "lists": [{"entries": [{"mediaId": 7, "listData": {"progress": 2}}]}]
     }
 
-    items = stream.list_episodes(client, "Show")
+    items = stream.list_series(client, "Show")
 
-    assert [i.episode for i in items] == [3, 4, 5]
+    assert [i.episode for i in items] == [3]
 
 
 def test_list_all_watching() -> None:
@@ -80,15 +81,13 @@ def test_list_all_watching() -> None:
         }],
     }
 
-    items = stream.list_episodes(client)
+    items = stream.list_series(client)
 
-    assert len(items) == 23  # 12 for A + 11 for B (B already watched ep 1)
-    labels = [i.label for i in items]
-    assert any("Show A" in l for l in labels)
-    assert any("Show B" in l for l in labels)
+    assert [i.label for i in items] == ["Show A", "Show B"]
+    assert [i.episode for i in items] == [1, 2]
 
 
-def test_list_all_watching_filters_watched() -> None:
+def test_list_all_watching_picks_lowest_unwatched() -> None:
     client = MagicMock()
     client.anilist_collection.return_value = {
         "lists": [{
@@ -100,20 +99,28 @@ def test_list_all_watching_filters_watched() -> None:
         }],
     }
 
-    items = stream.list_episodes(client)
+    items = stream.list_series(client)
 
-    assert [i.episode for i in items] == [3, 4, 5]
+    assert [i.episode for i in items] == [3]
 
 
-def test_list_episodes_filter() -> None:
+def test_list_caught_up_series_skipped() -> None:
     client = MagicMock()
-    client.search_anime.return_value = [{
-        "id": 7, "title": {"romaji": "Show"}, "format": "TV", "episodes": 5,
-    }]
-    client.anilist_collection.return_value = {"lists": []}
+    client.anilist_collection.return_value = {
+        "lists": [{
+            "status": "CURRENT",
+            "entries": [
+                {"mediaId": 1, "media": {"title": {"romaji": "Done"}, "id": 1,
+                 "episodes": 5}, "listData": {"progress": 5}},
+                {"mediaId": 2, "media": {"title": {"romaji": "Show"}, "id": 2,
+                 "episodes": 5}, "listData": {"progress": 2}},
+            ],
+        }],
+    }
 
-    items = stream.list_episodes(client, "Show", episodes=3)
+    items = stream.list_series(client)
 
+    assert [i.label for i in items] == ["Show"]
     assert [i.episode for i in items] == [3]
 
 
@@ -121,14 +128,14 @@ def test_list_no_watching() -> None:
     client = MagicMock()
     client.anilist_collection.return_value = {"lists": []}
 
-    assert stream.list_episodes(client) == []
+    assert stream.list_series(client) == []
 
 
 def test_list_anilist_error() -> None:
     client = MagicMock()
     client.anilist_collection.side_effect = HttpError(500, "boom", "http://x")
 
-    assert stream.list_episodes(client) == []
+    assert stream.list_series(client) == []
 
 
 # --------------------------------------------------------------- choose
@@ -221,6 +228,49 @@ def test_run_streams_all_watching(monkeypatch, tmp_path) -> None:
     code = stream.run(args, client)
     assert code == cli.EXIT_OK
     client.stream.assert_called_once_with(7, 1)
+
+
+def test_run_picks_series_then_lowest_unwatched(monkeypatch, tmp_path) -> None:
+    client = MagicMock()
+    client.anilist_collection.return_value = {
+        "lists": [{
+            "status": "CURRENT",
+            "entries": [
+                {"mediaId": 7, "media": {"title": {"romaji": "Show A"}, "id": 7,
+                 "episodes": 12}, "listData": {"progress": 0}},
+                {"mediaId": 8, "media": {"title": {"romaji": "Show B"}, "id": 8,
+                 "episodes": 12}, "listData": {"progress": 3}},
+            ],
+        }],
+    }
+
+    args = _stream_args([], tmp_path)
+    monkeypatch.setattr(stream.shutil, "which", lambda name: None)
+    monkeypatch.setattr(stream.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(stream, "input", lambda prompt: "2", raising=False)
+
+    code = stream.run(args, client)
+    assert code == cli.EXIT_OK
+    client.stream.assert_called_once_with(8, 4)
+
+
+def test_run_streams_lowest_unwatched_for_title(monkeypatch, tmp_path) -> None:
+    client = MagicMock()
+    client.search_anime.return_value = [{
+        "id": 7, "title": {"romaji": "Show"}, "format": "TV", "episodes": 5,
+    }]
+    client.anilist_collection.return_value = {
+        "lists": [{"entries": [{"mediaId": 7, "listData": {"progress": 2}}]}]
+    }
+
+    args = _stream_args(["Show"], tmp_path)
+    monkeypatch.setattr(stream.shutil, "which", lambda name: None)
+    monkeypatch.setattr(stream.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(stream, "input", lambda prompt: "1", raising=False)
+
+    code = stream.run(args, client)
+    assert code == cli.EXIT_OK
+    client.stream.assert_called_once_with(7, 3)
 
 
 def test_run_no_episodes_returns_skip(monkeypatch, tmp_path) -> None:
